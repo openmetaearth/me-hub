@@ -5,6 +5,7 @@ import (
 
 	sdkerrors "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrtypes "github.com/cosmos/cosmos-sdk/types/errors"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	"github.com/openmetaearth/me-hub/app/params"
@@ -22,6 +23,18 @@ func (k Keeper) GetRegionIdByAccount(ctx sdk.Context, address sdk.AccAddress) st
 		return regionId
 	}
 	return string(kycData.Data)
+}
+
+// StakeAuthorization compares validator strings, so require the canonical address in the signed message.
+func validateRegionOperator(requested, operator string) (sdk.ValAddress, error) {
+	addr, err := sdk.ValAddressFromBech32(operator)
+	if err != nil {
+		return nil, err
+	}
+	if requested != addr.String() {
+		return nil, sdkerrtypes.ErrInvalidRequest.Wrapf("expected region operator %s, got %q", addr.String(), requested)
+	}
+	return addr, nil
 }
 
 func (k Keeper) MustGetKycRegionIdByAccount(ctx sdk.Context, account string) (string, error) {
