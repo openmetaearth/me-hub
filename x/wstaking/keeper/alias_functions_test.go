@@ -36,6 +36,30 @@ func TestGetRewardsByHeight(t *testing.T) {
 		wantUMEC   int64
 	}{
 		{
+			name:       "genesis delegation includes height zero",
+			fromHeight: 0,
+			toHeight:   5,
+			wantUMEC:   perBlockUMEC[0] * 5,
+		},
+		{
+			name:       "reversed range earns zero",
+			fromHeight: 2,
+			toHeight:   1,
+			wantUMEC:   0,
+		},
+		{
+			name:       "last nonzero reward period",
+			fromHeight: 70*y + 1,
+			toHeight:   71*y + 2,
+			wantUMEC:   y * 10000,
+		},
+		{
+			name:       "distant height earns zero without walking periods",
+			fromHeight: 1 << 62,
+			toHeight:   1<<62 + 5,
+			wantUMEC:   0,
+		},
+		{
 			name:       "same period (year 1): zero blocks when fromHeight==toHeight",
 			fromHeight: 100,
 			toHeight:   100,

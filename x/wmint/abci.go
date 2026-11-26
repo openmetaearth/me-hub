@@ -20,18 +20,10 @@ func BeginBlocker(ctx sdk.Context, k keeper.Keeper, ic mintypes.InflationCalcula
 	logger := k.Logger(ctx)
 
 	mintedAmount := k.GetMintedCoinAmount(ctx)
-	blockHeight := ctx.BlockHeight()
+	blockHeight := k.IssuanceHeight(ctx, ctx.BlockHeight())
 	mul := (blockHeight - 1) / types.OneYearTotalBlocks
 
-	// amount (MEC) = InitOneYearMintAmount / OneYearTotalBlocks / 2^mul
-	halvingDivisor := sdkmath.LegacyNewDecFromBigInt(new(big.Int).Lsh(big.NewInt(1), uint(mul)))
-	amount := sdkmath.LegacyNewDec(int64(types.InitOneYearMintAmount)).
-		Quo(sdkmath.LegacyNewDec(int64(types.OneYearTotalBlocks))).
-		Quo(halvingDivisor)
-
-	// RoundUpToFourDecimals: Ceil(amount * 10000) / 10000
-	// Then convert MEC to umec: multiply by 10^BaseDenomUnit (=100_000_000), truncate to integer
-	mintingUMECAmount := RoundUpToFourDecimalsDec(amount).MulInt64(100_000_000).TruncateInt()
+	mintingUMECAmount := RewardForPeriod(mul)
 
 	// Compare the currently mined coins with the total amount of coins
 	// Cmp returns -1 (below cap), 0 (exactly at cap), or 1 (above cap)
@@ -84,6 +76,18 @@ func BeginBlocker(ctx sdk.Context, k keeper.Keeper, ic mintypes.InflationCalcula
 		"block height", blockHeight,
 		"minted umec amount", mintedCoin.Amount.String(),
 	)
+}
+
+// RewardForPeriod returns the scheduled per-block amount in umec (before the cap).
+func RewardForPeriod(period int64) sdkmath.Int {
+	// LegacyDec's 18-digit precision rounds the reward to zero after 71 halvings.
+	// Bound the shift independently of the height of an imported chain.
+	if period < 0 || period >= 71 {
+		return sdkmath.ZeroInt()
+	}
+	divisor := sdkmath.LegacyNewDecFromBigInt(new(big.Int).Lsh(big.NewInt(1), uint(period)))
+	amount := sdkmath.LegacyNewDec(int64(types.InitOneYearMintAmount)).Quo(sdkmath.LegacyNewDec(int64(types.OneYearTotalBlocks))).Quo(divisor)
+	return RoundUpToFourDecimalsDec(amount).MulInt64(100_000_000).TruncateInt()
 }
 
 // RoundUpToFourDecimalsDec rounds x up to 4 decimal places using sdkmath.LegacyDec arithmetic.

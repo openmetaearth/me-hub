@@ -43,6 +43,7 @@ type BankKeeper interface {
 }
 
 type MintKeeper interface {
+	IssuanceHeight(ctx sdk.Context, height int64) int64
 	// GetPerBlockMintCoinAmount returns the current block mint coins amount.
 	GetPerBlockMintCoinAmount(ctx sdk.Context) (amount big.Int)
 }
