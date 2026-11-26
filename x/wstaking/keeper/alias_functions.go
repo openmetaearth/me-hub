@@ -1,8 +1,6 @@
 package keeper
 
 import (
-	"math/big"
-
 	cmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
@@ -17,7 +15,7 @@ func (k Keeper) CalculateInterest(ctx sdk.Context, totalStaking cmath.Int, heigh
 	if height >= ctx.BlockHeight() {
 		return sdk.ZeroDec(), nil
 	}
-	blockRewards := k.getRewardsByHeight(height, ctx.BlockHeight())
+	blockRewards := k.getRewardsByHeight(k.mintKeeper.IssuanceHeight(ctx, height), k.mintKeeper.IssuanceHeight(ctx, ctx.BlockHeight()))
 	return k.Calculate(blockRewards, totalStaking), nil
 }
 
@@ -29,11 +27,10 @@ func (k Keeper) getRewardsByHeight(fromHeight, toHeight int64) (coin sdk.Dec) {
 	highMul := (toHeight - 1) / wminttypes.OneYearTotalBlocks
 
 	for i := lowMul; i <= highMul; i++ {
-		halvingDivisor := sdk.NewDecFromBigInt(new(big.Int).Lsh(big.NewInt(1), uint(i)))
-		amountDec := sdk.NewDec(int64(wminttypes.InitOneYearMintAmount)).
-			Quo(sdk.NewDec(int64(wminttypes.OneYearTotalBlocks))).
-			Quo(halvingDivisor)
-		mintUMECAmount := wmint.RoundUpToFourDecimalsDec(amountDec).MulInt64(100_000_000).TruncateInt()
+		mintUMECAmount := wmint.RewardForPeriod(i)
+		if mintUMECAmount.IsZero() {
+			break // all subsequent periods also pay zero
+		}
 
 		var blockCount int64
 		// If the range of from and to are in the same reduction period

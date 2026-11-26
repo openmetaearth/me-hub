@@ -1,6 +1,7 @@
 package keeper
 
 import (
+	"math"
 	"math/big"
 
 	"github.com/cosmos/cosmos-sdk/codec"
@@ -69,6 +70,23 @@ func (k Keeper) GetPerBlockMintCoinAmount(ctx sdk.Context) (amount big.Int) {
 	}
 	amount.SetBytes(b)
 	return
+}
+
+// SetIssuanceHeightOffset anchors a restored chain's heights to the issuance schedule.
+func (k Keeper) SetIssuanceHeightOffset(ctx sdk.Context, offset int64) {
+	ctx.KVStore(k.storeKey).Set(types.IssuanceHeightOffsetKey, sdk.Uint64ToBigEndian(uint64(offset)))
+}
+
+func (k Keeper) IssuanceHeight(ctx sdk.Context, height int64) int64 {
+	bz := ctx.KVStore(k.storeKey).Get(types.IssuanceHeightOffsetKey)
+	if bz == nil {
+		return height
+	}
+	offset := int64(sdk.BigEndianToUint64(bz))
+	if offset > 0 && height > math.MaxInt64-offset {
+		return math.MaxInt64 // already far beyond the last nonzero halving period
+	}
+	return max(height+offset, 0)
 }
 
 // SendCoinsToTreasury to be used in BeginBlocker. send coins to me treasury module account
