@@ -38,6 +38,17 @@ func (gs GenesisState) Validate() error {
 	if err := validateGenesisEquityFreezes(gs); err != nil {
 		return err
 	}
+	regions := make(map[string]struct{}, len(gs.TreasuryReceivers))
+	for _, receivers := range gs.TreasuryReceivers {
+		record, err := receivers.Normalized()
+		if err != nil {
+			return fmt.Errorf("treasury receivers for %s: %w", receivers.RegionId, err)
+		}
+		if _, found := regions[record.RegionId]; found {
+			return fmt.Errorf("duplicate treasury receivers for region %s", record.RegionId)
+		}
+		regions[record.RegionId] = struct{}{}
+	}
 	return validateGenesisPendingActions(gs)
 }
 

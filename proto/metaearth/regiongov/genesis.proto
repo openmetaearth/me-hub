@@ -22,4 +22,12 @@ message GenesisState {
   repeated RegionFreeze region_freezes = 8 [(gogoproto.nullable) = false];
   repeated EquityFreeze equity_freezes = 9 [(gogoproto.nullable) = false];
   repeated PendingAction pending_actions = 10 [(gogoproto.nullable) = false];
+  repeated RegionTreasuryReceivers treasury_receivers = 11 [(gogoproto.nullable) = false];
+}
+
+// RegionTreasuryReceivers contains only the two DAO-configured accounts.
+// The current region operator's account is resolved at proposal submission.
+message RegionTreasuryReceivers {
+  string region_id = 1;
+  repeated string addresses = 2;
 }

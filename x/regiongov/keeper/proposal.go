@@ -37,6 +37,11 @@ func (k Keeper) submitProposal(ctx sdk.Context, msg *types.MsgSubmitProposal) (u
 		return 0, err
 	}
 	if msg.Kind == types.ProposalKindTreasuryWithdraw {
+		for _, withdrawal := range msg.Treasury.Withdrawals {
+			if err := k.checkTreasuryReceiver(ctx, withdrawal); err != nil {
+				return 0, err
+			}
+		}
 		if err := k.enforceTreasuryWithdrawLimits(ctx, proposer, msg.Treasury.Withdrawals); err != nil {
 			return 0, err
 		}

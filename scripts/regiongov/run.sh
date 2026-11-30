@@ -220,12 +220,24 @@ test_unfreeze_region() {
  assert_regions_frozen false
 }
 
+# Resolve the operator's account from the same key as the on-chain valoper,
+# without rewriting Bech32 prefixes or changing the DAO's treasury settings.
+region_operator_account() {
+ local region=$1 operator voters=() key valoper
+ operator=$("$MED_BIN" query staking region "$region" "${NET[@]}" --output json | jq -er '.region.operator_address') || return 1
+ read -r -a voters <<< "$VOTER_KEYS"
+ for key in "$OPERATOR_KEY" "${voters[@]}" val1 val2 val3 val4; do
+  valoper=$("$MED_BIN" keys show "$key" --bech val -a "${KEY[@]}" 2>/dev/null) || continue
+  if [[ $valoper == "$operator" ]]; then key_address "$key"; return; fi
+ done
+ fail "no local operator key matches region $region; update OPERATOR_KEY or VOTER_KEYS"
+}
+
 submit_test_proposal() {
- local kind=$1 DAO PERIOD
- DAO=$(key_address "$DAO_KEY")
+ local kind=$1 receiver='' PERIOD
  PERIOD=$(query params | jq -er '.params.min_voting_period')
- if [[ $kind == replace-operator ]]; then require_new_operator; fi
- jq -n --arg region "$REGION_ID" --arg receiver "$DAO" --arg operator "$NEW_OPERATOR" --arg period "$PERIOD" --arg kind "$kind" '
+ if [[ $kind == replace-operator ]]; then require_new_operator; else receiver=$(region_operator_account "$REGION_ID"); fi
+ jq -n --arg region "$REGION_ID" --arg receiver "$receiver" --arg operator "$NEW_OPERATOR" --arg period "$PERIOD" --arg kind "$kind" '
  {title:("med binary test " + $kind),summary:"med binary proposal test",voting_period:$period} +
  (if $kind == "treasury" then {kind:"PROPOSAL_KIND_TREASURY_WITHDRAW",treasury:{withdrawals:[{region_id:$region,receiver:$receiver,amount:[{denom:"umec",amount:"10"}]}]}}
  elif $kind == "replace-operator" then {kind:"PROPOSAL_KIND_REPLACE_REGION_OPERATOR",replace_operator:{region_id:$region,new_operator:$operator}}
@@ -346,7 +358,7 @@ test_equity_treasury_proposal_pass() {
   send_module_tx "$DAO_KEY" bank send "$dao" "$voter" "$FUND_AMOUNT"
  done
  setup_equity
- jq -n --arg region "$REGION_ID" --arg receiver "$dao" --arg period "$period" '{
+ jq -n --arg region "$REGION_ID" --arg receiver "$operator" --arg period "$period" '{
   title:"chn equity withdrawal approved by other equity accounts",
   summary:"An equity account proposes; other equities vote, with separate region operator and DAO approvals",
   kind:"PROPOSAL_KIND_TREASURY_WITHDRAW",voting_period:$period,
@@ -387,7 +399,7 @@ test_equity_treasury_other_region_rejected() {
  [[ $REJECT_GAS =~ ^[1-9][0-9]*$ ]] || fail 'REJECT_GAS must be a positive fixed gas limit'
  period=$(query params | jq -er '.params.min_voting_period')
  dao=$(key_address "$DAO_KEY")
- receiver=$(derive_test_address 25 regiongov-cross-region-receiver) || fail 'could not derive withdrawal receiver'
+ receiver=$(region_operator_account "$OTHER_REGION_ID") || fail 'could not resolve withdrawal region operator'
  for voter in "${TARGETS[@]}"; do
   [[ $voter != "$receiver" ]] || fail 'test receiver must not be an equity signer'
  done

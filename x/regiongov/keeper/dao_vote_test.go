@@ -36,7 +36,11 @@ func (s *KeeperTestSuite) TestDaoCanVoteOnlyOncePerProposal() {
 					s.App.RegionGovKeeper.SetEquity(s.Ctx, types.RegionEquity{RegionId: "usa", Addresses: voters})
 				}
 				withdrawal := s.withdrawal("usa")
-				withdrawal.Receiver = sample.AccAddress()
+				if electorate == replaceOperator {
+					withdrawal.Receiver = sample.AccAddress() // Unfunded control account; no withdrawal is submitted.
+				} else {
+					withdrawal.Receiver = s.configuredReceiver("usa")
+				}
 				newOperator := sdk.ValAddress(sdk.MustAccAddressFromBech32(sample.AccAddress()))
 				msg := &types.MsgSubmitProposal{
 					Proposer: proposer, Kind: types.ProposalKindTreasuryWithdraw, Title: "single dao ballot", VotingPeriod: 60,

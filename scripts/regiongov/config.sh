@@ -15,7 +15,7 @@ FUND_AMOUNT=${FUND_AMOUNT:-1000000000umec}
 # default uses indices 21, 22, 24 in an isolated temporary test keyring. Explicit
 # addresses must have signing keys in the configured keyring. Both fund each
 # account with FUND_AMOUNT from DAO_KEY and restore chn's equity list on success.
-# test_equity_treasury_proposal_pass withdraws 10umec from chn to DAO_KEY. The
+# test_equity_treasury_proposal_pass withdraws 10umec from chn to its operator. The
 # other equities vote YES; OPERATOR_KEY (the chn operator) and DAO_KEY must also
 # vote YES, outside the equity percentage count.
 EQUITY_ADDRESSES=${EQUITY_ADDRESSES:-}
@@ -29,7 +29,7 @@ GAS_ADJUSTMENT=${GAS_ADJUSTMENT:-1.5}
 REJECT_GAS=${REJECT_GAS:-1000000}
 # Cross-region rejection test: chn equities cannot withdraw/vote for this treasury.
 # Defaults to the other country in setup_4validator.sh; it must have >=10umec.
-# Uses a non-signing receiver at HD index 25, restores only chn's equity list on
+# Uses the foreign operator as the non-signing receiver, restores chn's equity list on
 # success, and waits for REJECTED with DAO YES but no valid operator ballots.
 OTHER_REGION_ID=${OTHER_REGION_ID:-ind}
 FEES=${FEES:-}

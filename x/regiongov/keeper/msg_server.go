@@ -3,6 +3,7 @@ package keeper
 import (
 	"context"
 
+	errorsmod "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/openmetaearth/me-hub/x/regiongov/types"
@@ -22,6 +23,26 @@ func (k msgServer) SubmitProposal(goCtx context.Context, msg *types.MsgSubmitPro
 		return nil, err
 	}
 	return &types.MsgSubmitProposalResponse{Id: id}, nil
+}
+
+func (k msgServer) SetTreasuryReceivers(goCtx context.Context, msg *types.MsgSetTreasuryReceivers) (*types.MsgSetTreasuryReceiversResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	if err := msg.ValidateBasic(); err != nil {
+		return nil, err
+	}
+	if err := k.requireDao(ctx, msg.Authority); err != nil {
+		return nil, err
+	}
+	region, found := k.lookupRegion(ctx, msg.RegionId)
+	if !found {
+		return nil, errorsmod.Wrapf(types.ErrUnknownRegion, "%s", msg.RegionId)
+	}
+	record := types.RegionTreasuryReceivers{RegionId: region.RegionId, Addresses: msg.Addresses}
+	if err := k.Keeper.SetTreasuryReceivers(ctx, record); err != nil {
+		return nil, err
+	}
+	ctx.EventManager().EmitEvent(sdk.NewEvent(types.EventTypeSetTreasuryReceivers, sdk.NewAttribute(types.AttributeKeyRegionID, region.RegionId)))
+	return &types.MsgSetTreasuryReceiversResponse{}, nil
 }
 
 func (k msgServer) Vote(goCtx context.Context, msg *types.MsgVote) (*types.MsgVoteResponse, error) {

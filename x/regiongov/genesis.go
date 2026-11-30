@@ -29,6 +29,11 @@ func InitGenesis(ctx sdk.Context, k keeper.Keeper, genState types.GenesisState) 
 	for _, vote := range genState.Votes {
 		k.SetVote(ctx, vote)
 	}
+	for _, receivers := range genState.TreasuryReceivers {
+		if err := k.SetTreasuryReceivers(ctx, receivers); err != nil {
+			panic(err)
+		}
+	}
 	for _, equity := range genState.Equities {
 		k.SetEquity(ctx, equity)
 	}
@@ -46,15 +51,16 @@ func InitGenesis(ctx sdk.Context, k keeper.Keeper, genState types.GenesisState) 
 // ExportGenesis returns the current module state.
 func ExportGenesis(ctx sdk.Context, k keeper.Keeper) *types.GenesisState {
 	return &types.GenesisState{
-		Params:           k.GetParams(ctx),
-		ProposalSeq:      k.GetProposalSeq(ctx),
-		PendingActionSeq: k.GetPendingActionSeq(ctx),
-		Proposals:        k.GetAllProposals(ctx),
-		Electors:         k.GetAllElectors(ctx),
-		Votes:            k.GetAllVotes(ctx),
-		Equities:         k.GetAllEquities(ctx),
-		RegionFreezes:    k.GetAllRegionFreezes(ctx),
-		EquityFreezes:    k.GetAllEquityFreezes(ctx),
-		PendingActions:   k.GetAllPendingActions(ctx),
+		Params:            k.GetParams(ctx),
+		ProposalSeq:       k.GetProposalSeq(ctx),
+		PendingActionSeq:  k.GetPendingActionSeq(ctx),
+		Proposals:         k.GetAllProposals(ctx),
+		Electors:          k.GetAllElectors(ctx),
+		Votes:             k.GetAllVotes(ctx),
+		Equities:          k.GetAllEquities(ctx),
+		RegionFreezes:     k.GetAllRegionFreezes(ctx),
+		EquityFreezes:     k.GetAllEquityFreezes(ctx),
+		PendingActions:    k.GetAllPendingActions(ctx),
+		TreasuryReceivers: k.GetAllTreasuryReceivers(ctx),
 	}
 }

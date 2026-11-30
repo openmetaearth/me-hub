@@ -85,7 +85,7 @@ func (s *KeeperTestSuite) TestDaoVetoAtVotingEnd() {
 	s.SetupTest()
 	usa := operatorAccount(s.usaValidator.OperatorAddress)
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 	id := s.submit(usa, withdrawal)
 	region, found := s.App.StakingKeeper.GetRegion(s.Ctx, "usa")
 	s.Require().True(found)
@@ -189,7 +189,7 @@ func (s *KeeperTestSuite) TestExecuteTreasuryAndReplaceOperator() {
 	s.SetupTest()
 	usa := operatorAccount(s.usaValidator.OperatorAddress)
 	dao := s.Dao.GlobalDao
-	receiver := sample.AccAddress()
+	receiver := s.configuredReceiver("usa")
 
 	region, found := s.App.StakingKeeper.GetRegion(s.Ctx, "usa")
 	s.Require().True(found)

@@ -20,4 +20,5 @@ var (
 	ErrEquityFrozen          = errorsmod.Register(ModuleName, 15, "equity address is frozen")
 	ErrProposalExecution     = errorsmod.Register(ModuleName, 16, "proposal execution failed")
 	ErrEquityWithdrawLimit   = errorsmod.Register(ModuleName, 17, "equity withdrawal exceeds the region treasury limit")
+	ErrTreasuryReceiver      = errorsmod.Register(ModuleName, 18, "receiver is not permitted for this region treasury")
 )

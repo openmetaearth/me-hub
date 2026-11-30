@@ -154,10 +154,24 @@ func operatorAccount(operator string) string {
 	return sdk.AccAddress(val.Bytes()).String()
 }
 
+// configuredReceiver returns a fresh, unfunded receiver for balance assertions.
+func (s *KeeperTestSuite) configuredReceiver(regionID string) string {
+	s.T().Helper()
+	receiver := sample.AccAddress()
+	_, err := s.msgServer.SetTreasuryReceivers(s.Ctx, &types.MsgSetTreasuryReceivers{
+		Authority: s.Dao.GlobalDao, RegionId: regionID, Addresses: []string{receiver, sample.AccAddress()},
+	})
+	s.Require().NoError(err)
+	return receiver
+}
+
 func (s *KeeperTestSuite) withdrawal(regionID string) types.Withdrawal {
+	s.T().Helper()
+	region, found := s.App.StakingKeeper.GetRegion(s.Ctx, strings.ToLower(regionID))
+	s.Require().True(found)
 	return types.Withdrawal{
 		RegionId: regionID,
-		Receiver: s.Dao.GlobalDao,
+		Receiver: operatorAccount(region.OperatorAddress),
 		Amount:   sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 1)),
 	}
 }

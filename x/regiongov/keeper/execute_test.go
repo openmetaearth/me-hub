@@ -52,7 +52,7 @@ func (s *KeeperTestSuite) TestFinalizeProposalEvent() {
 		s.Run(tc.name, func() {
 			s.SetupTest()
 			operator := operatorAccount(s.usaValidator.OperatorAddress)
-			receiver := sdk.MustAccAddressFromBech32(sample.AccAddress())
+			receiver := sdk.MustAccAddressFromBech32(s.configuredReceiver("usa"))
 			region, found := s.App.StakingKeeper.GetRegion(s.Ctx, "usa")
 			s.Require().True(found)
 			treasury := sdk.MustAccAddressFromBech32(region.RegionTreasureAddr)
@@ -140,7 +140,7 @@ func (s *KeeperTestSuite) TestEquityWithdrawCap() {
 	s.App.RegionGovKeeper.SetEquity(s.Ctx, types.RegionEquity{RegionId: "usa", Addresses: []string{equity}})
 
 	s.Run("equity above one percent rejects the submit transaction", func() {
-		receiver := sdk.MustAccAddressFromBech32(sample.AccAddress())
+		receiver := sdk.MustAccAddressFromBech32(s.configuredReceiver("usa"))
 		before := s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom)
 		existing := len(s.App.RegionGovKeeper.GetAllProposals(s.Ctx))
 		withdrawal := s.withdrawal("usa")
@@ -161,7 +161,7 @@ func (s *KeeperTestSuite) TestEquityWithdrawCap() {
 	})
 
 	s.Run("equity at one percent is paid", func() {
-		receiver := sdk.MustAccAddressFromBech32(sample.AccAddress())
+		receiver := sdk.MustAccAddressFromBech32(s.configuredReceiver("usa"))
 		before := s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom)
 		withdrawal := s.withdrawal("usa")
 		withdrawal.Receiver = receiver.String()
@@ -174,7 +174,7 @@ func (s *KeeperTestSuite) TestEquityWithdrawCap() {
 	})
 
 	s.Run("region operator is not subject to the equity cap", func() {
-		receiver := sdk.MustAccAddressFromBech32(sample.AccAddress())
+		receiver := sdk.MustAccAddressFromBech32(s.configuredReceiver("usa"))
 		before := s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom)
 		amount := maxAllowed.MulRaw(10)
 		s.Require().True(before.Amount.GT(amount))
@@ -188,7 +188,7 @@ func (s *KeeperTestSuite) TestEquityWithdrawCap() {
 	})
 
 	s.Run("dao is not subject to the equity cap", func() {
-		receiver := sdk.MustAccAddressFromBech32(sample.AccAddress())
+		receiver := sdk.MustAccAddressFromBech32(s.configuredReceiver("usa"))
 		before := s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom)
 		amount := maxAllowed.MulRaw(10)
 		s.Require().True(before.Amount.GT(amount))
@@ -203,7 +203,7 @@ func (s *KeeperTestSuite) TestEquityWithdrawCap() {
 
 	s.Run("region operator who is also an equity address is not subject to the equity cap", func() {
 		s.App.RegionGovKeeper.SetEquity(s.Ctx, types.RegionEquity{RegionId: "usa", Addresses: []string{equity, operator}})
-		receiver := sdk.MustAccAddressFromBech32(sample.AccAddress())
+		receiver := sdk.MustAccAddressFromBech32(s.configuredReceiver("usa"))
 		before := s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom)
 		amount := maxAllowed.MulRaw(10)
 		s.Require().True(before.Amount.GT(amount))

@@ -48,9 +48,11 @@ func (s *KeeperTestSuite) TestTreasuryElectorates() {
 		s.Require().ErrorIs(err, types.ErrUnauthorized)
 	}
 
+	missing := s.withdrawal("usa")
+	missing.RegionId = "missing"
 	_, err := s.msgServer.SubmitProposal(s.Ctx, &types.MsgSubmitProposal{
 		Proposer: dao, Kind: types.ProposalKindTreasuryWithdraw, Title: "unknown region", VotingPeriod: 60,
-		Treasury: &types.TreasuryWithdrawPayload{Withdrawals: []types.Withdrawal{s.withdrawal("missing")}},
+		Treasury: &types.TreasuryWithdrawPayload{Withdrawals: []types.Withdrawal{missing}},
 	})
 	s.Require().ErrorIs(err, types.ErrUnknownRegion)
 }
@@ -161,7 +163,7 @@ func (s *KeeperTestSuite) TestEmptyElectorateDoesNotOpen() {
 			events := len(s.Ctx.EventManager().Events())
 			_, err := s.msgServer.SubmitProposal(s.Ctx, &types.MsgSubmitProposal{
 				Proposer: s.Dao.GlobalDao, Kind: types.ProposalKindTreasuryWithdraw, Title: "empty electorate", VotingPeriod: 60,
-				Treasury: &types.TreasuryWithdrawPayload{Withdrawals: []types.Withdrawal{s.withdrawal("usa")}},
+				Treasury: &types.TreasuryWithdrawPayload{Withdrawals: []types.Withdrawal{s.withdrawal(wstakingtypes.MeEarthRegionId)}},
 			})
 			s.Require().ErrorIs(err, types.ErrEmptyElectorate)
 			s.Require().Empty(s.App.RegionGovKeeper.GetAllProposals(s.Ctx))
@@ -193,7 +195,7 @@ func (s *KeeperTestSuite) TestBallotRulesAndTally() {
 	jpn := s.addCountryRegion("jpn")
 	dao := s.Dao.GlobalDao
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 	receiver := sdk.MustAccAddressFromBech32(withdrawal.Receiver)
 	region, found := s.App.StakingKeeper.GetRegion(s.Ctx, "usa")
 	s.Require().True(found)
@@ -267,7 +269,7 @@ func (s *KeeperTestSuite) TestOneOfTwoFailsAndTwoOfTwoPasses() {
 	usa := operatorAccount(s.usaValidator.OperatorAddress)
 	chn := s.addCountryRegion("chn")
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 
 	failing := s.submit(usa, withdrawal)
 	s.Require().NoError(s.vote(chn, failing, types.VoteOptionYes))

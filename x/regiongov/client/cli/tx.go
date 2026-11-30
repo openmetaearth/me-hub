@@ -26,7 +26,7 @@ func GetTxCmd() *cobra.Command {
 		RunE:                       client.ValidateCmd,
 	}
 	cmd.AddCommand(
-		CmdSubmitProposal(), CmdVote(), CmdSubmitEquityUpdate(),
+		CmdSubmitProposal(), CmdVote(), CmdSetTreasuryReceivers(), CmdSubmitEquityUpdate(),
 		CmdSubmitFreezeEquity(), CmdSubmitUnfreezeEquity(),
 		CmdApprovePendingAction(), CmdRejectPendingAction(),
 		CmdFreezeRegion(), CmdUnfreezeRegion(), CmdFreezeEquity(), CmdUnfreezeEquity(),
@@ -77,9 +77,17 @@ func CmdSubmitProposal() *cobra.Command {
 	cmd.Long = `Submit a proposal from a MsgSubmitProposal JSON file. The proposer is taken from --from.
 The file must include kind, title, voting_period (seconds), and exactly one matching payload:
 treasury or replace_operator.
+Each treasury receiver must be its region's current operator account or a receiver configured by the DAO for that region.
 The voting period must satisfy the current min_voting_period parameter.
 Submitting a proposal does not cast a yes vote; use the vote command separately.`
 	return cmd
+}
+
+func CmdSetTreasuryReceivers() *cobra.Command {
+	return newTxCommand("set-treasury-receivers [region-id] [address-1] [address-2]", "Replace both additional treasury receivers for a region as the DAO", cobra.ExactArgs(3),
+		func(ctx client.Context, args []string) (sdk.Msg, error) {
+			return &types.MsgSetTreasuryReceivers{Authority: ctx.GetFromAddress().String(), RegionId: args[0], Addresses: args[1:]}, nil
+		})
 }
 
 func CmdVote() *cobra.Command {

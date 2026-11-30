@@ -54,6 +54,7 @@ func TestInitExportGenesis(t *testing.T) {
 		Electors: []types.Elector{{ProposalId: 1, Operator: operatorAcc, RegionId: "cn"}},
 		Votes:    []types.Vote{{ProposalId: 1, Voter: operatorAcc, Option: types.VoteOptionYes}},
 		Equities: []types.RegionEquity{{RegionId: "cn", Addresses: []string{equity}}},
+		TreasuryReceivers: []types.RegionTreasuryReceivers{{RegionId: "cn", Addresses: []string{receiver, equity}}},
 		RegionFreezes: []types.RegionFreeze{{
 			RegionId: "us",
 			Frozen:   true,
@@ -86,6 +87,7 @@ func TestInitExportGenesis(t *testing.T) {
 	require.Equal(t, genesis.Electors, exported.Electors)
 	require.Equal(t, genesis.Votes, exported.Votes)
 	require.Equal(t, genesis.Equities, exported.Equities)
+	require.Equal(t, genesis.TreasuryReceivers, exported.TreasuryReceivers)
 	require.Equal(t, genesis.RegionFreezes, exported.RegionFreezes)
 	require.Equal(t, genesis.EquityFreezes, exported.EquityFreezes)
 	require.Equal(t, genesis.PendingActions, exported.PendingActions)
@@ -101,6 +103,15 @@ func TestInitExportGenesis(t *testing.T) {
 	elector, found := legacyKeeper.GetElector(legacyCtx, 1, operatorAcc)
 	require.True(t, found)
 	require.Equal(t, operatorAcc, elector.Operator)
+}
+
+func TestGenesisRejectsDuplicateTreasuryReceiverRegions(t *testing.T) {
+	genesis := types.DefaultGenesis()
+	addresses := []string{sample.AccAddress(), sample.AccAddress()}
+	genesis.TreasuryReceivers = []types.RegionTreasuryReceivers{
+		{RegionId: "USA", Addresses: addresses}, {RegionId: "usa", Addresses: addresses},
+	}
+	require.ErrorContains(t, genesis.Validate(), "duplicate treasury receivers for region usa")
 }
 
 func TestQueryParams(t *testing.T) {

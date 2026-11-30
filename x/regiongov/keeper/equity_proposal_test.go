@@ -48,7 +48,7 @@ func (s *KeeperTestSuite) TestEquityProposalApprovalAndTransfer() {
 	s.Require().Equal(uint32(51), s.App.RegionGovKeeper.GetParams(s.Ctx).PassThresholdPercent)
 
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 	withdrawal.Amount = sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 100))
 	receiver := sdk.MustAccAddressFromBech32(withdrawal.Receiver)
 	region, found := s.App.StakingKeeper.GetRegion(s.Ctx, "usa")
@@ -102,7 +102,7 @@ func (s *KeeperTestSuite) TestEquityProposalRequiresAllThreeApprovals() {
 		RegionId: "usa", Addresses: append(append([]string{}, equities...), operator, s.Dao.GlobalDao),
 	})
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 	var rejected []uint64
 	for _, tc := range []struct {
 		name      string
