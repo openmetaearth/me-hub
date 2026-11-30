@@ -9,9 +9,11 @@ option go_package = "github.com/openmetaearth/me-hub/x/wmint/types";
 message GenesisState {
   cosmos.mint.v1beta1.Minter minter = 1;
   cosmos.mint.v1beta1.Params params = 2;
-  // Exact amounts in umec. Explicit "0" distinguishes a new chain from a legacy export.
+  // Exact amounts in umec. Explicit "0" distinguishes a new chain from a legacy
+  // export.
   string minted_amount = 3;
   string per_block_mint_amount = 4;
-  // Last completed height on the issuance schedule, independent of a restored chain's height.
+  // Last completed height on the issuance schedule, independent of a restored
+  // chain's height.
   string issuance_height = 5;
 }

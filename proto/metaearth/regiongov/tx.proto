@@ -207,5 +207,6 @@ message MsgSetTreasuryReceivers {
   repeated string addresses = 3;
 }
 
-// MsgSetTreasuryReceiversResponse is the empty response of SetTreasuryReceivers.
+// MsgSetTreasuryReceiversResponse is the empty response of
+// SetTreasuryReceivers.
 message MsgSetTreasuryReceiversResponse {}
