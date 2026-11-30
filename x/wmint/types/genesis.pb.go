@@ -27,10 +27,12 @@ const _ = proto.GoGoProtoPackageIsVersion3 // please upgrade the proto package
 type GenesisState struct {
 	Minter *types.Minter `protobuf:"bytes,1,opt,name=minter,proto3" json:"minter,omitempty"`
 	Params *types.Params `protobuf:"bytes,2,opt,name=params,proto3" json:"params,omitempty"`
-	// Exact amounts in umec. Explicit "0" distinguishes a new chain from a legacy export.
+	// Exact amounts in umec. Explicit "0" distinguishes a new chain from a legacy
+	// export.
 	MintedAmount       string `protobuf:"bytes,3,opt,name=minted_amount,json=mintedAmount,proto3" json:"minted_amount,omitempty"`
 	PerBlockMintAmount string `protobuf:"bytes,4,opt,name=per_block_mint_amount,json=perBlockMintAmount,proto3" json:"per_block_mint_amount,omitempty"`
-	// Last completed height on the issuance schedule, independent of a restored chain's height.
+	// Last completed height on the issuance schedule, independent of a restored
+	// chain's height.
 	IssuanceHeight string `protobuf:"bytes,5,opt,name=issuance_height,json=issuanceHeight,proto3" json:"issuance_height,omitempty"`
 }
 
