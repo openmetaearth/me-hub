@@ -336,7 +336,7 @@ check_receiver_proposal() {
 }
 
 # Standalone: use a disposable chain with fresh receiver settings and two funded treasuries.
-# There is no query/clear transaction to restore an originally unconfigured region.
+# There is no transaction to clear an originally unconfigured region's receiver pair.
 # Only REGION_ID is modified. Its final receiver pair is the val1 and val2 accounts.
 test_treasury_receiver_allowlist() {
  local operator other_operator dao first second
@@ -348,6 +348,8 @@ test_treasury_receiver_allowlist() {
  second=$(key_address val2)
  printf '%s\n' "$operator" "$other_operator" "$dao" "$first" "$second" | jq -R . | jq -s . \
   | assert_json 'length == (unique | length)'
+ query treasury-receivers "$REGION_ID" | assert_json '(.treasury_receivers.addresses | length) == 0'
+ query treasury-receivers "$OTHER_REGION_ID" | assert_json '(.treasury_receivers.addresses | length) == 0'
  printf 'Disposable-chain test: replacing both receivers of %s; final pair: %s %s\n' "$REGION_ID" "$first" "$second"
 
  check_receiver_proposal default-operators accept "$REGION_ID" "$operator" "$OTHER_REGION_ID" "$other_operator"
@@ -360,6 +362,7 @@ test_treasury_receiver_allowlist() {
  check_receiver_proposal foreign-second-withdrawal reject "$REGION_ID" "$dao" "$OTHER_REGION_ID" "$dao"
 
  send_tx "$DAO_KEY" set-treasury-receivers "$REGION_ID" "$first" "$second"
+ query treasury-receivers "$REGION_ID" | assert_json --arg a "$first" --arg b "$second" '.treasury_receivers.addresses == [$a, $b]'
  check_receiver_proposal removed-first reject "$REGION_ID" "$dao"
  check_receiver_proposal removed-second reject "$REGION_ID" "$other_operator"
  check_receiver_proposal replacement-first accept "$REGION_ID" "$first"
@@ -670,7 +673,7 @@ test_replaceoperator_proposal_51pass_daoyes() { test_proposal_51pass_dao_ballot 
 
 test_queries() {
  "$ROOT/queries.sh" all > "$RESULT_DIR/queries.jsonl"
- jq -se 'length == 9' "$RESULT_DIR/queries.jsonl" >/dev/null
+ jq -se --arg region "$REGION_ID" 'length == 10 and any(.[]; .treasury_receivers.region_id == ($region | ascii_downcase))' "$RESULT_DIR/queries.jsonl" >/dev/null
 }
 
 fund_validators() {

@@ -5,6 +5,8 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/openmetaearth/me-hub/testutil/sample"
 	"github.com/openmetaearth/me-hub/x/regiongov/types"
@@ -40,6 +42,31 @@ func (s *KeeperTestSuite) TestSetTreasuryReceivers() {
 		s.Require().ErrorIs(err, tc.want)
 	}
 	s.Require().Equal([]types.RegionTreasuryReceivers{{RegionId: "usa", Addresses: []string{a, b}}}, s.App.RegionGovKeeper.GetAllTreasuryReceivers(s.Ctx))
+}
+
+func (s *KeeperTestSuite) TestQueryTreasuryReceivers() {
+	keeper := s.App.RegionGovKeeper
+	for _, req := range []*types.QueryTreasuryReceiversRequest{nil, {}} {
+		_, err := keeper.TreasuryReceivers(s.Ctx, req)
+		s.Require().Equal(codes.InvalidArgument, status.Code(err))
+	}
+	_, err := keeper.TreasuryReceivers(s.Ctx, &types.QueryTreasuryReceiversRequest{RegionId: "missing"})
+	s.Require().Equal(codes.NotFound, status.Code(err))
+
+	req := &types.QueryTreasuryReceiversRequest{RegionId: "USA"}
+	res, err := keeper.TreasuryReceivers(s.Ctx, req)
+	s.Require().NoError(err)
+	s.Require().Equal("usa", res.TreasuryReceivers.RegionId)
+	s.Require().Empty(res.TreasuryReceivers.Addresses)
+
+	addresses := []string{sample.AccAddress(), sample.AccAddress()}
+	_, err = s.msgServer.SetTreasuryReceivers(s.Ctx, &types.MsgSetTreasuryReceivers{
+		Authority: s.Dao.GlobalDao, RegionId: "usa", Addresses: addresses,
+	})
+	s.Require().NoError(err)
+	res, err = keeper.TreasuryReceivers(s.Ctx, req)
+	s.Require().NoError(err)
+	s.Require().Equal(types.RegionTreasuryReceivers{RegionId: "usa", Addresses: addresses}, res.TreasuryReceivers)
 }
 
 func (s *KeeperTestSuite) TestTreasuryReceiverAtSubmission() {

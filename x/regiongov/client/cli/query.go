@@ -28,6 +28,7 @@ func GetQueryCmd(_ string) *cobra.Command {
 		CmdQueryVotes(),
 		CmdQueryElectors(),
 		CmdQueryEquity(),
+		CmdQueryTreasuryReceivers(),
 		CmdQueryRegionFreeze(),
 		CmdQueryEquityFreezes(),
 		CmdQueryPendingAction(),
@@ -191,6 +192,27 @@ func CmdQueryEquity() *cobra.Command {
 				return err
 			}
 			res, err := types.NewQueryClient(clientCtx).Equity(cmd.Context(), &types.QueryEquityRequest{RegionId: args[0]})
+			if err != nil {
+				return err
+			}
+			return clientCtx.PrintProto(res)
+		},
+	}
+	flags.AddQueryFlagsToCmd(cmd)
+	return cmd
+}
+
+func CmdQueryTreasuryReceivers() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "treasury-receivers [region-id]",
+		Short: "Query the DAO-configured treasury receivers of a region",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientQueryContext(cmd)
+			if err != nil {
+				return err
+			}
+			res, err := types.NewQueryClient(clientCtx).TreasuryReceivers(cmd.Context(), &types.QueryTreasuryReceiversRequest{RegionId: args[0]})
 			if err != nil {
 				return err
 			}

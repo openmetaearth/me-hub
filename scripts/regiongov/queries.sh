@@ -8,6 +8,7 @@ case ${1:-all} in
   query proposals --status voting --kind treasury --limit 100
   query proposals --kind replace-operator --limit 100
   query equity "$REGION_ID"
+  query treasury-receivers "$REGION_ID"
   query region-freeze "$REGION_ID"
   query equity-freezes "$REGION_ID"
   query pending-actions --limit 100

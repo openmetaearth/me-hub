@@ -87,6 +87,22 @@ func (k Keeper) Equity(goCtx context.Context, req *types.QueryEquityRequest) (*t
 	return &types.QueryEquityResponse{Equity: equity}, nil
 }
 
+func (k Keeper) TreasuryReceivers(goCtx context.Context, req *types.QueryTreasuryReceiversRequest) (*types.QueryTreasuryReceiversResponse, error) {
+	if req == nil || req.RegionId == "" {
+		return nil, status.Error(codes.InvalidArgument, "region_id is required")
+	}
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	region, found := k.lookupRegion(ctx, req.RegionId)
+	if !found {
+		return nil, status.Errorf(codes.NotFound, "region %q not found", req.RegionId)
+	}
+	receivers, found := k.GetTreasuryReceivers(ctx, region.RegionId)
+	if !found {
+		receivers = types.RegionTreasuryReceivers{RegionId: region.RegionId}
+	}
+	return &types.QueryTreasuryReceiversResponse{TreasuryReceivers: receivers}, nil
+}
+
 func (k Keeper) RegionFreeze(goCtx context.Context, req *types.QueryRegionFreezeRequest) (*types.QueryRegionFreezeResponse, error) {
 	if req == nil || req.RegionId == "" {
 		return nil, status.Error(codes.InvalidArgument, "invalid request")
