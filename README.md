@@ -31,6 +31,28 @@ and remaining release checks, see the [integration acceptance record](docs/v3-v2
 
 ## Region governance transactions
 
+### Start a fresh v3 four-validator testnet
+
+Use [setup_4validator_v3.sh](scripts/regiongov/setup_4validator_v3.sh) from the repo root with Bash, Docker Compose v2, `jq`, `curl`, and a **local image built from the v3 branch**. For example, if that image is tagged `med:v3-local`:
+
+```bash
+MED_IMAGE=med:v3-local bash scripts/regiongov/setup_4validator_v3.sh init
+bash scripts/regiongov/setup_4validator_v3.sh start
+docker compose -f regiongov-v3/compose.yaml ps
+```
+
+`all` (the default) runs both steps. `init` uses temporary containers to validate genesis; it does not start validators. `start` waits for block production, registers the missing validators and regions using the test DAO, and checks for a block signed by all four node keys. The mappings are `val1=me_earth`, `val2=experience_region`, `val3=ind`, `val4=chn`. Genesis generation, signing and the four nodes use the same local image; no host `med` is needed for setup.
+
+This creates a **new chain**, not a v2 upgrade. `init` refuses an existing `WORK_DIR` (default `./regiongov-v3`); it does not move old node data or replace the current directory's Compose file. Set `RPC_PORT`, `GRPC_PORT`, `API_PORT`, and `EVM_PORT` at init if the defaults (26657, 9090, 1317, 8545) are in use. All four host ports bind to loopback. Keys are fresh by default and stored in a plaintext test keyring. To reproduce the legacy test identities, pass `TEST_MNEMONIC_FILE` pointing to the **public test mnemonic only**. Never use real keys or funds.
+
+```bash
+# Run the read-only integration case against this network with a host v3 med.
+(cd regiongov-v3 && bash ../scripts/regiongov/run.sh test_queries)
+# Diagnose a startup failure, or stop the network without deleting its data.
+docker compose -f regiongov-v3/compose.yaml logs --tail=80 node1
+docker compose -f regiongov-v3/compose.yaml down
+```
+
 ### Binary integration tests
 
 The scripts in `scripts/regiongov/` invoke the installed `med` binary directly.

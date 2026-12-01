@@ -276,6 +276,97 @@ test_submit_treasury_proposal() {
  veto_test_proposal
 }
 
+expect_invalid_receiver_args() {
+ local reason=$1 log="$RESULT_DIR/invalid-receivers.log"
+ shift
+ if "$MED_BIN" tx regiongov set-treasury-receivers "$REGION_ID" "$@" \
+  --from "$DAO_KEY" --generate-only "${KEY[@]}" >"$log" 2>&1; then
+  fail "CLI accepted invalid receiver arguments: $*"
+ fi
+ grep -Eiq "$reason" "$log" || fail "unexpected CLI error; see $log"
+}
+
+test_set_treasury_receivers_rejected() {
+ local signer dao valoper uppercase
+ signer=$(key_address "$OPERATOR_KEY")
+ dao=$(key_address "$DAO_KEY")
+ [[ $signer != "$dao" ]] || fail 'OPERATOR_KEY must not be the DAO'
+ [[ $REJECT_GAS =~ ^[1-9][0-9]*$ ]] || fail 'REJECT_GAS must be a positive fixed gas limit'
+
+ # A valid pair signed by a non-DAO must reach DeliverTx and fail authorization.
+ GAS="$REJECT_GAS" send_module_tx_expect_result "$OPERATOR_KEY" regiongov 2 regiongov \
+  set-treasury-receivers "$REGION_ID" "$signer" "$dao"
+ # Argument/ValidateBasic failures must not broadcast or be mistaken for network errors.
+ valoper=$(current_region_operator)
+ uppercase=$(printf '%s' "$signer" | tr '[:lower:]' '[:upper:]')
+ expect_invalid_receiver_args 'accepts 3 arg' "$signer"
+ expect_invalid_receiver_args 'accepts 3 arg' "$signer" "$dao" "$signer"
+ expect_invalid_receiver_args 'distinct' "$signer" "$uppercase"
+ expect_invalid_receiver_args 'bech32|prefix' "$signer" "$valoper"
+}
+
+# Submit as DAO to exercise the receiver rule independently of proposer permissions.
+# Optional second region/receiver makes a single multi-withdrawal proposal.
+check_receiver_proposal() {
+ local name=$1 expected=$2 region=$3 receiver=$4 other=${5:-} second=${6:-}
+ local file="$RESULT_DIR/$name.json" period before id
+ period=$(query params | jq -er '.params.min_voting_period')
+ jq -n --arg name "$name" --arg period "$period" --arg region "$region" --arg receiver "$receiver" \
+  --arg other "$other" --arg second "$second" '
+  def withdrawal($r; $a): {region_id:$r,receiver:$a,amount:[{denom:"umec",amount:"1"}]};
+  {kind:"PROPOSAL_KIND_TREASURY_WITHDRAW",title:$name,voting_period:$period,
+   treasury:{withdrawals:([withdrawal($region; $receiver)] +
+    (if $other == "" then [] else [withdrawal($other; $second)] end))}}' > "$file"
+ case "$expected" in
+  accept)
+   send_tx "$DAO_KEY" submit-proposal "$file"
+   id=$(event_id proposal_id)
+   query proposal "$id" | assert_json --slurpfile submitted "$file" \
+    '.proposal.status == "PROPOSAL_STATUS_VOTING" and .proposal.treasury.withdrawals == $submitted[0].treasury.withdrawals'
+   # Veto immediately; these tests check admission, not payment or tally.
+   send_tx "$DAO_KEY" vote "$id" no ;;
+  reject)
+   before=$(query proposals --count-total --limit 1 | jq -er '.pagination.total')
+   GAS="$REJECT_GAS" send_module_tx_expect_result "$DAO_KEY" regiongov 18 regiongov submit-proposal "$file"
+   printf '%s' "$TX_JSON" | assert_json --arg region "${other:-$region}" --arg receiver "${second:-$receiver}" \
+    '(.raw_log // "") | contains("receiver " + $receiver + ", region " + $region)'
+   query proposals --count-total --limit 1 | assert_json --arg count "$before" '.pagination.total == $count' ;;
+  *) fail "unknown receiver test expectation: $expected" ;;
+ esac
+}
+
+# Standalone: use a disposable chain with fresh receiver settings and two funded treasuries.
+# There is no query/clear transaction to restore an originally unconfigured region.
+# Only REGION_ID is modified. Its final receiver pair is the val1 and val2 accounts.
+test_treasury_receiver_allowlist() {
+ local operator other_operator dao first second
+ [[ $REJECT_GAS =~ ^[1-9][0-9]*$ ]] || fail 'REJECT_GAS must be a positive fixed gas limit'
+ operator=$(region_operator_account "$REGION_ID")
+ other_operator=$(region_operator_account "$OTHER_REGION_ID")
+ dao=$(key_address "$DAO_KEY")
+ first=$(key_address val1)
+ second=$(key_address val2)
+ printf '%s\n' "$operator" "$other_operator" "$dao" "$first" "$second" | jq -R . | jq -s . \
+  | assert_json 'length == (unique | length)'
+ printf 'Disposable-chain test: replacing both receivers of %s; final pair: %s %s\n' "$REGION_ID" "$first" "$second"
+
+ check_receiver_proposal default-operators accept "$REGION_ID" "$operator" "$OTHER_REGION_ID" "$other_operator"
+ check_receiver_proposal dao-not-implicit reject "$REGION_ID" "$dao"
+ check_receiver_proposal foreign-operator-not-implicit reject "$REGION_ID" "$other_operator"
+
+ send_tx "$DAO_KEY" set-treasury-receivers "$REGION_ID" "$dao" "$other_operator"
+ check_receiver_proposal first-slot accept "$REGION_ID" "$dao"
+ check_receiver_proposal second-slot accept "$REGION_ID" "$other_operator"
+ check_receiver_proposal foreign-second-withdrawal reject "$REGION_ID" "$dao" "$OTHER_REGION_ID" "$dao"
+
+ send_tx "$DAO_KEY" set-treasury-receivers "$REGION_ID" "$first" "$second"
+ check_receiver_proposal removed-first reject "$REGION_ID" "$dao"
+ check_receiver_proposal removed-second reject "$REGION_ID" "$other_operator"
+ check_receiver_proposal replacement-first accept "$REGION_ID" "$first"
+ check_receiver_proposal replacement-second accept "$REGION_ID" "$second"
+ check_receiver_proposal operator-still-allowed accept "$REGION_ID" "$operator"
+}
+
 test_submit_operator_proposal() {
  submit_test_proposal replace-operator
  veto_test_proposal
@@ -596,7 +687,8 @@ run_case() (
  echo "=== $1 ==="
  RESULT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/regiongov.$1.XXXXXX")
  echo "Results: $RESULT_DIR"
- if [[ $1 != test_queries && ${REGIONGOV_SUITE_PREFUNDED:-0} != 1 ]]; then
+ # The standalone receiver test sends only DAO transactions; no validator funding needed.
+ if [[ $1 != test_queries && $1 != test_treasury_receiver_allowlist && ${REGIONGOV_SUITE_PREFUNDED:-0} != 1 ]]; then
   fund_validators
  fi
  case $1 in
@@ -613,7 +705,7 @@ run_case() (
 # All operator-dependent cases must finish before the one successful replacement.
 # test_operator_proposal_pass remains a standalone command: the final DAO YES case
 # also covers its successful replacement, without reusing obsolete signing keys.
-TESTS=(test_submit_equity_update test_approve_pending_action test_reject_pending_action test_submit_freeze_equity test_submit_unfreeze_equity test_freeze_equity test_unfreeze_equity test_freeze_region test_unfreeze_region test_submit_treasury_proposal test_submit_operator_proposal test_vote test_treasury_proposal_pass test_treasury_proposal_51pass_daoveto test_treasury_proposal_51pass_daoyes test_equity_treasury_proposal_pass test_equity_treasury_other_region_rejected test_replaceoperator_proposal_51pass_daoveto test_queries test_replaceoperator_proposal_51pass_daoyes)
+TESTS=(test_submit_equity_update test_approve_pending_action test_reject_pending_action test_submit_freeze_equity test_submit_unfreeze_equity test_freeze_equity test_unfreeze_equity test_freeze_region test_unfreeze_region test_set_treasury_receivers_rejected test_submit_treasury_proposal test_submit_operator_proposal test_vote test_treasury_proposal_pass test_treasury_proposal_51pass_daoveto test_treasury_proposal_51pass_daoyes test_equity_treasury_proposal_pass test_equity_treasury_other_region_rejected test_replaceoperator_proposal_51pass_daoveto test_queries test_replaceoperator_proposal_51pass_daoyes)
 
 run_all() {
  local RESULT_DIR
@@ -659,6 +751,7 @@ main() {
   printf '  all: run the ordered suite, stopping on the first failure; one operator replacement runs last\n'
   printf '%s\n' "${TESTS[@]}"
   printf '  test_operator_proposal_pass: standalone only; all covers success in the final DAO YES case\n'
+  printf '  test_treasury_receiver_allowlist: standalone on a disposable chain; overwrites REGION_ID receivers with val1/val2\n'
   return
  fi
  (( $# == 1 )) || fail 'specify one command name'
@@ -666,7 +759,7 @@ main() {
   run_all
   return
  fi
- case " ${TESTS[*]} test_operator_proposal_pass " in
+ case " ${TESTS[*]} test_operator_proposal_pass test_treasury_receiver_allowlist " in
   *" $1 "*) run_case "$1" ;;
   *) fail "unknown command: $1" ;;
  esac
