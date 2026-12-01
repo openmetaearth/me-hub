@@ -99,6 +99,12 @@ func (AppModuleBasic) RegisterGRPCGatewayRoutes(clientCtx client.Context, mux *g
 	}
 }
 
+// RegisterGRPCGatewayRoutes keeps the custom wstaking routes when the SDK builds
+// its BasicManager from AppModule rather than AppModuleBasic.
+func (am AppModule) RegisterGRPCGatewayRoutes(clientCtx client.Context, mux *gwruntime.ServeMux) {
+	AppModuleBasic{}.RegisterGRPCGatewayRoutes(clientCtx, mux)
+}
+
 // DefaultGenesis returns default genesis state as raw bytes for the staking
 // module.
 func (AppModuleBasic) DefaultGenesis(cdc codec.JSONCodec) json.RawMessage {
