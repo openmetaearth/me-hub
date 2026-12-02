@@ -351,15 +351,17 @@ func CreateValidatorMsgFlagSet(ipDefault string) (fs *flag.FlagSet, defaultsDesc
 
 // NewDelegateCmd returns a CLI command handler for creating a MsgDelegate transaction.
 func NewDelegateCmd() *cobra.Command {
+	// bech32PrefixValAddr := sdk.GetConfig().GetBech32ValidatorAddrPrefix()
+
 	cmd := &cobra.Command{
-		Use:   "delegate [amount]",
+		Use:   "delegate [amount] ",
 		Args:  cobra.ExactArgs(1),
 		Short: "Delegate liquid tokens to a validator",
 		Long: strings.TrimSpace(
 			fmt.Sprintf(`Delegate an amount of liquid coins to a validator from your wallet.
 
 Example:
-$ %s tx staking delegate 1000mec --validator-address <region-operator> --from mykey
+$ %s tx staking delegate 1000mec --from mykey
 `,
 				version.AppName,
 			),
@@ -382,17 +384,18 @@ $ %s tx staking delegate 1000mec --validator-address <region-operator> --from my
 			if delAddr.Empty() {
 				return errors.New("from address is empty")
 			}
-			valAddr, err := regionOperatorFlag(cmd.Flags())
-			if err != nil {
-				return err
-			}
-			msg := types.NewMsgDelegate(delAddr, valAddr, amount, "")
+			// validatorAddress, err := cmd.Flags().GetString(FlagValidatorAddress)
+			// if err != nil {
+			//	return err
+			//}
+
+			// msg := types.NewMsgDelegate(delAddr, sdk.ValAddress(sdk.MustAccAddressFromBech32(validatorAddress)), amount, "")
+			msg := types.NewMsgDelegate(delAddr, sdk.ValAddress{}, amount, "")
 
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
 	}
 	cmd.Flags().AddFlagSet(FlagSetValidatorAddress())
-	_ = cmd.MarkFlagRequired(FlagValidatorAddress)
 	flags.AddTxFlagsToCmd(cmd)
 
 	return cmd

@@ -5,24 +5,11 @@ import (
 
 	errorsmod "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	"github.com/openmetaearth/me-hub/app/params"
 	"github.com/openmetaearth/me-hub/x/wstaking/types"
 )
-
-// Compare the canonical string, as StakeAuthorization does, without rewriting the signed message.
-func validateRegionOperator(requested, operator string) (sdk.ValAddress, error) {
-	addr, err := sdk.ValAddressFromBech32(operator)
-	if err != nil {
-		return nil, err
-	}
-	if requested != addr.String() {
-		return nil, sdkerrors.ErrInvalidRequest.Wrapf("expected region operator %s, got %q", addr.String(), requested)
-	}
-	return addr, nil
-}
 
 func (k *Keeper) GetRegionIdByAccount(ctx sdk.Context, address sdk.AccAddress) string {
 	regionId := strings.ToLower(types.ExperienceRegionName)

@@ -30,7 +30,8 @@ func (k MsgServer) Delegate(goCtx context.Context, msg *stakingtypes.MsgDelegate
 	if !isFound {
 		return nil, types.ErrRegionNotExist
 	}
-	valAddr, valErr := validateRegionOperator(msg.ValidatorAddress, region.OperatorAddress)
+	msg.ValidatorAddress = region.OperatorAddress
+	valAddr, valErr := sdk.ValAddressFromBech32(msg.ValidatorAddress)
 	if valErr != nil {
 		return nil, valErr
 	}

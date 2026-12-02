@@ -22,7 +22,7 @@ func NewUndelegateCmd() *cobra.Command {
 		Long: strings.TrimSpace(
 			fmt.Sprintf(`undelegate an amount of liquid coins from a validator to your wallet.
 Example:
-$ %s tx staking undelegate 1000mec --validator-address <region-operator> --from mykey
+$ %s tx staking undelegate 1000mec true --from mykey
 `,
 				version.AppName,
 			),
@@ -36,16 +36,14 @@ $ %s tx staking undelegate 1000mec --validator-address <region-operator> --from 
 			if err != nil {
 				return err
 			}
-			valAddr, err := regionOperatorFlag(cmd.Flags())
-			if err != nil {
-				return err
-			}
-			msg := types.NewMsgUndelegate(clientCtx.GetFromAddress(), valAddr, amount)
+			// isMeid := strings.ToLower(args[1]) == "true"
+			delAddr := clientCtx.GetFromAddress()
+
+			msg := types.NewMsgUndelegate(delAddr, sdk.ValAddress{}, amount)
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
 	}
 	cmd.Flags().AddFlagSet(FlagSetValidatorAddress())
-	_ = cmd.MarkFlagRequired(FlagValidatorAddress)
 	flags.AddTxFlagsToCmd(cmd)
 
 	return cmd

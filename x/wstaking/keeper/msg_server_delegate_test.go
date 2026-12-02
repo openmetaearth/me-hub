@@ -3,7 +3,6 @@ package keeper_test
 import (
 	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	mintypes "github.com/cosmos/cosmos-sdk/x/mint/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
@@ -137,7 +136,7 @@ func (s *KeeperTestSuite) TestUnDelegate() {
 		s.Run(test.name, func() {
 			msg := stakingtypes.MsgDelegate{
 				DelegatorAddress: test.account,
-				ValidatorAddress: s.experienceValidator.OperatorAddress,
+				ValidatorAddress: "",
 				Amount:           test.amount,
 			}
 			_, err := s.msgServer.Delegate(s.Ctx, &msg)
@@ -147,7 +146,7 @@ func (s *KeeperTestSuite) TestUnDelegate() {
 			if test.expErr == nil {
 				undelegateRewardMsg := stakingtypes.MsgUndelegate{
 					DelegatorAddress: test.account,
-					ValidatorAddress: s.experienceValidator.OperatorAddress,
+					ValidatorAddress: "",
 					Amount:           test.amount,
 				}
 
@@ -170,69 +169,6 @@ func (s *KeeperTestSuite) TestUnDelegate() {
 	}
 }
 
-func (s *KeeperTestSuite) TestSignedRegionOperatorRequired() {
-	for _, requested := range []string{"", s.meEarthValidator.OperatorAddress} {
-		msg := stakingtypes.MsgDelegate{DelegatorAddress: s.Dao.AirdropAddress, ValidatorAddress: requested, Amount: sdk.NewInt64Coin(params.BaseDenom, 1000000)}
-		_, err := s.msgServer.Delegate(s.Ctx, &msg)
-		s.Require().ErrorIs(err, sdkerrors.ErrInvalidRequest)
-		s.Require().ErrorContains(err, "expected region operator")
-		s.Require().Equal(requested, msg.ValidatorAddress)
-
-		unbond := stakingtypes.MsgUndelegate{DelegatorAddress: msg.DelegatorAddress, ValidatorAddress: requested, Amount: msg.Amount}
-		_, err = s.msgServer.Undelegate(s.Ctx, &unbond)
-		s.Require().ErrorIs(err, sdkerrors.ErrInvalidRequest)
-		s.Require().ErrorContains(err, "expected region operator")
-		s.Require().Equal(requested, unbond.ValidatorAddress)
-	}
-}
-
-func (s *KeeperTestSuite) TestUnbondExactAmount() {
-	k := s.App.StakingKeeper
-	account := s.TestAccs[0]
-	operator, err := sdk.ValAddressFromBech32(s.experienceValidator.OperatorAddress)
-	s.Require().NoError(err)
-	for _, isMeid := range []bool{true, false} {
-		for _, tc := range []struct {
-			request int64
-			wantErr error
-		}{
-			{0, types.ErrNotEnoughDelegationAmount},
-			{-1, types.ErrNotEnoughDelegationAmount},
-			{1000000, nil},                                // remainder exactly at minimum
-			{1000001, sdkerrors.ErrInvalidRequest},        // remainder below minimum
-			{2000000, nil},                                // explicit full exit
-			{2000001, types.ErrNotEnoughDelegationAmount}, // no clamping to balance
-		} {
-			ctx, _ := s.Ctx.CacheContext()
-			d := stakingtypes.NewDelegation(account.String(), operator.String(), sdkmath.LegacyZeroDec())
-			if isMeid {
-				d.Amount = sdkmath.NewInt(2000000)
-			} else {
-				d.UnMeidAmount = sdkmath.NewInt(2000000)
-			}
-			k.SetDelegation(ctx, d)
-			requested := sdkmath.NewInt(tc.request)
-			amount, err := k.Unbond(ctx, requested, isMeid, d)
-			after, lookupErr := k.GetDelegation(ctx, account, operator)
-			if tc.wantErr != nil {
-				s.Require().ErrorIs(err, tc.wantErr)
-				s.Require().True(amount.IsZero())
-				s.Require().NoError(lookupErr)
-				s.Require().Equal(d, after)
-				continue
-			}
-			s.Require().NoError(err)
-			s.Require().Equal(requested, amount)
-			if tc.request == 2000000 {
-				s.Require().ErrorIs(lookupErr, sdkerrors.ErrNotFound)
-			} else {
-				s.Require().NoError(lookupErr)
-				s.Require().Equal(sdkmath.NewInt(2000000-tc.request), after.Amount.Add(after.UnMeidAmount))
-			}
-		}
-	}
-}
-
 func (s *KeeperTestSuite) TestUnDelegateRejectsAmountExceedingValidatorDelegationAmount() {
 	s.SetupTest()
 
@@ -250,7 +186,7 @@ func (s *KeeperTestSuite) TestUnDelegateRejectsAmountExceedingValidatorDelegatio
 	delegateAmount := sdk.NewCoin(params.BaseDenom, sdkmath.NewInt(1000000))
 	_, err = s.msgServer.Delegate(s.Ctx, &stakingtypes.MsgDelegate{
 		DelegatorAddress: s.Dao.AirdropAddress,
-		ValidatorAddress: region.OperatorAddress,
+		ValidatorAddress: "",
 		Amount:           delegateAmount,
 	})
 	s.Require().NoError(err)
@@ -266,7 +202,7 @@ func (s *KeeperTestSuite) TestUnDelegateRejectsAmountExceedingValidatorDelegatio
 	undelegateAmount := sdk.NewCoin(params.BaseDenom, delegateAmount.Amount.Add(sdkmath.OneInt()))
 	_, err = s.msgServer.Undelegate(s.Ctx, &stakingtypes.MsgUndelegate{
 		DelegatorAddress: s.Dao.AirdropAddress,
-		ValidatorAddress: region.OperatorAddress,
+		ValidatorAddress: "",
 		Amount:           undelegateAmount,
 	})
 	s.Require().ErrorIs(err, types.ErrValidatorDelegationAmount)

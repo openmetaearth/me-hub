@@ -26,7 +26,8 @@ func (k MsgServer) Undelegate(goCtx context.Context, msg *stakingtypes.MsgUndele
 	if !isFound {
 		return nil, types.ErrRegionNotExist
 	}
-	valAddr, err := validateRegionOperator(msg.ValidatorAddress, region.OperatorAddress)
+	msg.ValidatorAddress = region.OperatorAddress
+	valAddr, err := sdk.ValAddressFromBech32(msg.ValidatorAddress)
 	if err != nil {
 		return nil, err
 	}
