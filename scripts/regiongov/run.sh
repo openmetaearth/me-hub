@@ -561,6 +561,60 @@ test_replaceoperator_proposal_51pass_daoveto() { test_proposal_51pass_dao_overri
 
 test_replaceoperator_proposal_51pass_daoveto_then_daoyes() { test_proposal_51pass_dao_override replace-operator yes; }
 
+# A fresh, non-KYC account belongs to experience_region. Its first delegation has
+# no prior balance or grants, so reruns can assert the exact amount and operator.
+prepare_delegate_test() {
+ local dao
+ DELEGATE_AMOUNT=1000000umec # minimum delegation (0.01 MEC)
+ DELEGATE_KEYS=(--home ./nodes/hub-nodes/node1 --keyring-dir "$RESULT_DIR/delegate-keys" --keyring-backend test)
+ DELEGATE_OPERATOR=$("$MED_BIN" query staking region experience_region "${NET[@]}" --output json \
+  | jq -er '.region.operator_address | select(startswith("mevaloper1"))')
+ DELEGATOR=$("$MED_BIN" keys add delegate-test --key-type secp256k1 --no-backup "${DELEGATE_KEYS[@]}" --output json \
+  | jq -er '.address | select(startswith("me1"))')
+ dao=$(key_address "$DAO_KEY")
+ send_module_tx "$DAO_KEY" bank send "$dao" "$DELEGATOR" "$FUND_AMOUNT"
+}
+
+assert_test_delegation() {
+ "$MED_BIN" query staking delegation "$DELEGATOR" "${NET[@]}" --output json \
+  | assert_json --arg delegator "$DELEGATOR" --arg operator "$DELEGATE_OPERATOR" --arg amount "${DELEGATE_AMOUNT%umec}" '
+    .delegation.delegator_address == $delegator and .delegation.validator_address == $operator and
+    .balance.denom == "umec" and .balance.amount == $amount'
+}
+
+test_authz_delegate() {
+ local grantee file="$RESULT_DIR/delegate.json"
+ prepare_delegate_test
+ grantee=$(key_address "$DAO_KEY") # already funded for the outer exec fee
+ (
+  local KEY=("${DELEGATE_KEYS[@]}")
+  send_module_tx delegate-test authz grant "$grantee" delegate \
+   --allowed-validators "$DELEGATE_OPERATOR" --spend-limit "$DELEGATE_AMOUNT"
+  "$MED_BIN" tx staking delegate "$DELEGATE_AMOUNT" --validator-address "$DELEGATE_OPERATOR" \
+   --from "$DELEGATOR" "${KEY[@]}" --generate-only --output json > "$file"
+ )
+ # The DAO signs the outer message; the stake must belong to the granter.
+ send_module_tx "$DAO_KEY" authz exec "$file"
+ assert_test_delegation
+}
+
+test_staking_delegate_region_operator() {
+ local other
+ prepare_delegate_test
+ local KEY=("${DELEGATE_KEYS[@]}")
+ other=$("$MED_BIN" query staking region me_earth "${NET[@]}" --output json \
+  | jq -er '.region.operator_address | select(startswith("mevaloper1"))')
+ [[ $other != "$DELEGATE_OPERATOR" ]] || fail 'expected two distinct region operators'
+ (
+  local GAS=$REJECT_GAS # Check the committed keeper error, not a CLI/simulation failure.
+  send_module_tx_expect_result delegate-test staking 18 sdk delegate "$DELEGATE_AMOUNT" --validator-address "$other"
+  printf '%s' "$TX_JSON" | assert_json --arg expected "$DELEGATE_OPERATOR" --arg got "$other" \
+   '.raw_log | contains("expected region operator " + $expected + ", got \"" + $got + "\"")'
+ )
+ send_module_tx delegate-test staking delegate "$DELEGATE_AMOUNT" --validator-address "$DELEGATE_OPERATOR"
+ assert_test_delegation
+}
+
 test_queries() {
  "$ROOT/queries.sh" all > "$RESULT_DIR/queries.jsonl"
  jq -se 'length == 9' "$RESULT_DIR/queries.jsonl" >/dev/null
@@ -584,7 +638,7 @@ run_case() (
 # All operator-dependent cases must finish before the one successful replacement.
 # test_operator_proposal_pass remains a standalone command: the final NO->YES case
 # also covers its successful replacement, without reusing obsolete signing keys.
-TESTS=(test_submit_equity_update test_approve_pending_action test_reject_pending_action test_submit_freeze_equity test_submit_unfreeze_equity test_freeze_equity test_unfreeze_equity test_freeze_region test_unfreeze_region test_submit_treasury_proposal test_submit_operator_proposal test_vote test_treasury_proposal_pass test_treasury_proposal_51pass_daoveto test_treasury_proposal_51pass_daoveto_then_daoyes test_equity_treasury_proposal_pass test_equity_treasury_other_region_rejected test_replaceoperator_proposal_51pass_daoveto test_queries test_replaceoperator_proposal_51pass_daoveto_then_daoyes)
+TESTS=(test_authz_delegate test_staking_delegate_region_operator test_submit_equity_update test_approve_pending_action test_reject_pending_action test_submit_freeze_equity test_submit_unfreeze_equity test_freeze_equity test_unfreeze_equity test_freeze_region test_unfreeze_region test_submit_treasury_proposal test_submit_operator_proposal test_vote test_treasury_proposal_pass test_treasury_proposal_51pass_daoveto test_treasury_proposal_51pass_daoveto_then_daoyes test_equity_treasury_proposal_pass test_equity_treasury_other_region_rejected test_replaceoperator_proposal_51pass_daoveto test_queries test_replaceoperator_proposal_51pass_daoveto_then_daoyes)
 
 run_all() {
  local RESULT_DIR

@@ -37,6 +37,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/auth/posthandler"
 	authtx "github.com/cosmos/cosmos-sdk/x/auth/tx"
 	"github.com/cosmos/cosmos-sdk/x/crisis"
+	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 	packetforwardmiddleware "github.com/cosmos/ibc-apps/middleware/packet-forward-middleware/v7/packetforward"
 	packetforwardkeeper "github.com/cosmos/ibc-apps/middleware/packet-forward-middleware/v7/packetforward/keeper"
@@ -57,6 +58,7 @@ import (
 	"github.com/openmetaearth/me-hub/app/upgrades/v2_0_16"
 	"github.com/openmetaearth/me-hub/app/upgrades/v2_0_17"
 	"github.com/openmetaearth/me-hub/app/upgrades/v2_0_18"
+	"github.com/openmetaearth/me-hub/app/upgrades/v2_0_19"
 	"github.com/openmetaearth/me-hub/docs"
 	metypes "github.com/openmetaearth/me-hub/types"
 	gravitykeeper "github.com/openmetaearth/me-hub/x/gravity/keeper"
@@ -82,6 +84,7 @@ var (
 		v2_0_16.Upgrade,
 		v2_0_17.Upgrade,
 		v2_0_18.Upgrade,
+		v2_0_19.Upgrade,
 	}
 )
 
@@ -278,6 +281,11 @@ func (app *App) InitChainer(ctx sdk.Context, req abci.RequestInitChain) abci.Res
 	var genesisState GenesisState
 	if err := cometbftjson.Unmarshal(req.AppStateBytes, &genesisState); err != nil {
 		panic(err)
+	}
+	// The SDK module manager silently skips absent modules. Never start minting
+	// from implicit zero counters when restoring a partial genesis export.
+	if genesisState[minttypes.ModuleName] == nil {
+		panic("missing mint genesis: issuance history is required")
 	}
 	app.UpgradeKeeper.SetModuleVersionMap(ctx, app.mm.GetVersionMap())
 	return app.mm.InitGenesis(ctx, app.appCodec, genesisState)
