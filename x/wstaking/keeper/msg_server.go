@@ -39,7 +39,7 @@ func NewMsgServerImpl(
 // CancelUnbondingDelegation is disabled: the SDK cancellation restores native shares,
 // not the principal tracked by wstaking. Pending unbondings must mature normally.
 func (MsgServer) CancelUnbondingDelegation(context.Context, *stakingtypes.MsgCancelUnbondingDelegation) (*stakingtypes.MsgCancelUnbondingDelegationResponse, error) {
-	return nil, sdkerrors.ErrNotSupported.Wrap("wstaking does not support cancelling an unbonding delegation")
+	return nil, sdkerrors.ErrNotSupported.Wrap("wstaking does not support canceling an unbonding delegation")
 }
 
 func (k MsgServer) WithdrawDelegatorReward(goCtx context.Context, msg *types.MsgWithdrawDelegatorReward) (*types.MsgWithdrawDelegatorRewardResponse, error) {

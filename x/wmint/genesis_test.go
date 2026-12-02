@@ -14,7 +14,7 @@ import (
 
 func TestGenesisRoundTrip(t *testing.T) {
 	const lastHeight = int64(types.OneYearTotalBlocks) // next block must halve
-	const cap = int64(types.TotalMintCoinsAmount)
+	const supplyCap = int64(types.TotalMintCoinsAmount)
 	cfg := moduletestutil.MakeTestEncodingConfig()
 	fresh := func(t *testing.T) (*KeeperTestSuite, AppModule) {
 		s := new(KeeperTestSuite)
@@ -26,9 +26,9 @@ func TestGenesisRoundTrip(t *testing.T) {
 		name         string
 		minted, next int64
 	}{
-		{"halving", cap / 2, 39637240000},
-		{"clamp", cap - 7, 7},
-		{"at cap", cap, 0},
+		{"halving", supplyCap / 2, 39637240000},
+		{"clamp", supplyCap - 7, 7},
+		{"at cap", supplyCap, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src, source := fresh(t)
