@@ -39,6 +39,25 @@ func (k Keeper) FixedDeposit(c context.Context, req *types.QueryGetFixedDepositR
 	return &types.QueryGetFixedDepositResponse{FixedDeposit: fixedDeposit}, nil
 }
 
+func (k Keeper) FixedDepositForSctPrompt(c context.Context, req *types.QueryGetFixedDepositRequest) (*types.QueryGetFixedDepositResponse, error) {
+	if req == nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid request")
+	}
+	ctx := sdk.UnwrapSDKContext(c)
+
+	found := k.GetFixedDepositSctPromptIndex(ctx, req.Id)
+	if !found {
+		return nil, types.ErrNoFixedDepositFound.Wrapf("can not found doFixedDeposit for sct prompt,addr=%s, id = %d", req.Address, req.Id)
+	}
+
+	fixedDeposit, found := k.GetFixedDeposit(ctx, req.Id)
+	if !found {
+		return nil, types.ErrNoFixedDepositFound.Wrapf("addr:%s", req.Address)
+	}
+
+	return &types.QueryGetFixedDepositResponse{FixedDeposit: fixedDeposit}, nil
+}
+
 func (k Keeper) FixedDepositByAcct(goCtx context.Context, req *types.QueryFixedDepositByAcctRequest) (*types.QueryFixedDepositByAcctResponse, error) {
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid request")

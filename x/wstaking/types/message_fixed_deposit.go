@@ -6,6 +6,7 @@ import (
 )
 
 const TypeMsgDoFixedDeposit = "do_fixed_deposit"
+const TypeMsgDoFixedDepositForSctPrompt = "do_fixed_deposit_for_sct_prompt"
 
 var _ sdk.Msg = &MsgDoFixedDeposit{}
 
@@ -79,6 +80,45 @@ func (msg *MsgWithdrawFixedDeposit) GetSignBytes() []byte {
 }
 
 func (msg *MsgWithdrawFixedDeposit) ValidateBasic() error {
+	_, err := sdk.AccAddressFromBech32(msg.Account)
+	if err != nil {
+		return sdkerrors.Wrapf(sdkerrors.ErrInvalidAddress, "invalid account address (%s)", err)
+	}
+	return nil
+}
+
+var _ sdk.Msg = &MsgDoFixedDepositForSctPrompt{}
+
+func NewMsgDoFixedDepositForSctPrompt(account string, principal sdk.Coin, term int64) *MsgDoFixedDepositForSctPrompt {
+	return &MsgDoFixedDepositForSctPrompt{
+		Account:   account,
+		Principal: principal,
+		Term:      term,
+	}
+}
+
+func (msg *MsgDoFixedDepositForSctPrompt) Route() string {
+	return RouterKey
+}
+
+func (msg *MsgDoFixedDepositForSctPrompt) Type() string {
+	return TypeMsgDoFixedDepositForSctPrompt
+}
+
+func (msg *MsgDoFixedDepositForSctPrompt) GetSigners() []sdk.AccAddress {
+	account, err := sdk.AccAddressFromBech32(msg.Account)
+	if err != nil {
+		panic(err)
+	}
+	return []sdk.AccAddress{account}
+}
+
+func (msg *MsgDoFixedDepositForSctPrompt) GetSignBytes() []byte {
+	bz := ModuleCdc.MustMarshalJSON(msg)
+	return sdk.MustSortJSON(bz)
+}
+
+func (msg *MsgDoFixedDepositForSctPrompt) ValidateBasic() error {
 	_, err := sdk.AccAddressFromBech32(msg.Account)
 	if err != nil {
 		return sdkerrors.Wrapf(sdkerrors.ErrInvalidAddress, "invalid account address (%s)", err)

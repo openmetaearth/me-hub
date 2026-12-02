@@ -21,6 +21,7 @@ const (
 
 const (
 	FixedDepositKey            = "FixedDeposit-value-"
+	FixedDepositSctPromptKey   = "FixedDepositSctPrompt-value-"
 	FixedDepositCountKey       = "FixedDeposit-count-"
 	FixedDepositKeyAcct        = "FixedDeposit-index-acct-"
 	FixedDepositTotalAmountKey = "fixed-deposit-total-amount/"

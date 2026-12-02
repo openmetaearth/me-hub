@@ -8,6 +8,7 @@ const (
 	EventTypeWithdrawDelegatorReward          = "withdraw_delegator_reward"
 	EventTypeUnDelegate                       = "undelegate"
 	EventTypeDoFixedDeposit                   = "fixed_deposit"
+	EventTypeDoFixedDepositForSctPrompt       = "fixed_deposit_for_sct_prompt"
 	EventTypeDoFixedWithDraw                  = "fixed_withdraw"
 	EventTypeSettleDelRewardsForKyc           = "settle_del_rewards_for_kyc"
 	EventTypeWithdrawFromRegion               = "withdraw_from_region"
@@ -72,4 +73,5 @@ const (
 	AttributeKeyNewOwnerAddress           = "new_owner"
 	AttributeKeyNewValidator              = "new_validator"
 	AttributeKeyGrantedAddress            = "granted_address"
+	AttributeKeyBlockHeight               = "block_height"
 )
