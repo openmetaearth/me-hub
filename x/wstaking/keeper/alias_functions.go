@@ -1,9 +1,10 @@
 package keeper
 
 import (
-	"math/big"
+	"context"
+	"math"
 
-	cmath "cosmossdk.io/math"
+	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
@@ -13,72 +14,60 @@ import (
 	"github.com/openmetaearth/me-hub/x/wstaking/types"
 )
 
-func (k Keeper) CalculateInterest(ctx sdk.Context, totalStaking cmath.Int, height int64) (rewards sdk.Dec, err error) {
+func (k *Keeper) CalculateInterest(ctx sdk.Context, totalStaking sdkmath.Int, height int64) (rewards sdkmath.LegacyDec, err error) {
 	if height >= ctx.BlockHeight() {
-		return sdk.ZeroDec(), nil
+		return sdkmath.LegacyZeroDec(), nil
 	}
-	blockRewards := k.getRewardsByHeight(height, ctx.BlockHeight())
-	return k.Calculate(blockRewards, totalStaking), nil
+	blockRewards := k.getRewardsByHeight(k.mintKeeper.IssuanceHeight(ctx, height), k.mintKeeper.IssuanceHeight(ctx, ctx.BlockHeight()))
+	return k.Calculate(ctx, blockRewards, totalStaking)
 }
 
 // getRewardsByHeight Get coins through the block height range
-func (k Keeper) getRewardsByHeight(fromHeight, toHeight int64) (coin sdk.Dec) {
-	totalCoins := sdk.ZeroInt()
-
+func (k *Keeper) getRewardsByHeight(fromHeight, toHeight int64) (coin sdkmath.LegacyDec) {
+	// Preserve the existing [fromHeight, toHeight) interval convention, including
+	// height zero in the first period for genesis delegations.
+	fromHeight = max(fromHeight, 0)
+	if fromHeight >= toHeight {
+		return sdkmath.LegacyZeroDec()
+	}
+	totalCoins := sdkmath.ZeroInt()
 	lowMul := (fromHeight - 1) / wminttypes.OneYearTotalBlocks
 	highMul := (toHeight - 1) / wminttypes.OneYearTotalBlocks
-
 	for i := lowMul; i <= highMul; i++ {
-		halvingDivisor := sdk.NewDecFromBigInt(new(big.Int).Lsh(big.NewInt(1), uint(i)))
-		amountDec := sdk.NewDec(int64(wminttypes.InitOneYearMintAmount)).
-			Quo(sdk.NewDec(int64(wminttypes.OneYearTotalBlocks))).
-			Quo(halvingDivisor)
-		mintUMECAmount := wmint.RoundUpToFourDecimalsDec(amountDec).MulInt64(100_000_000).TruncateInt()
-
-		var blockCount int64
-		// If the range of from and to are in the same reduction period
-		if i == lowMul && lowMul == highMul {
-			blockCount = toHeight - fromHeight
-			// Calculate the number of tokens between fromHeight and its first halving boundary
-		} else if i == lowMul {
-			blockCount = int64(wminttypes.OneYearTotalBlocks)*(lowMul+1) - fromHeight + 1
-			// Calculate the number of tokens between the last halving boundary and toHeight
-		} else if i == highMul {
-			blockCount = toHeight - int64(wminttypes.OneYearTotalBlocks)*i - 1
-		} else {
-			// Calculate the number of tokens for each full halving interval
-			blockCount = int64(wminttypes.OneYearTotalBlocks)
+		mintUMECAmount := wmint.RewardForPeriod(i)
+		if mintUMECAmount.IsZero() {
+			break // all subsequent periods also pay zero
 		}
-
-		totalCoins = totalCoins.Add(mintUMECAmount.MulRaw(blockCount))
+		periodStart := int64(wminttypes.OneYearTotalBlocks)*i + 1
+		if i == 0 {
+			periodStart = 0
+		}
+		start := max(fromHeight, periodStart)
+		end := min(toHeight, int64(wminttypes.OneYearTotalBlocks)*(i+1)+1)
+		totalCoins = totalCoins.Add(mintUMECAmount.MulRaw(end - start))
 	}
-
-	coin = sdk.NewDecFromInt(totalCoins)
-	return coin
+	return sdkmath.LegacyNewDecFromInt(totalCoins)
 }
 
-// Calculate computes the per-block staking reward for a given amount of staked tokens.
-// It is a pure arithmetic function and does not read from chain state.
-// Returns ZeroDec when totalStaking is zero or the result would be non-positive.
-func (k Keeper) Calculate(blockRewards sdk.Dec, totalStaking cmath.Int) sdk.Dec {
-	if totalStaking.IsZero() {
-		return sdk.ZeroDec()
+func (k *Keeper) Calculate(ctx sdk.Context, blockRewards sdkmath.LegacyDec, totalStaking sdkmath.Int) (rewards sdkmath.LegacyDec, err error) {
+	totalSupply := sdkmath.LegacyNewDec(types.CaclTotalSupply)
+	rate := sdkmath.LegacyOneDec().Quo(totalSupply)
+	rewards = blockRewards.Mul(sdkmath.LegacyNewDecFromInt(totalStaking).Mul(rate)).Mul(sdkmath.LegacyNewDecWithPrec(1, params.BaseDenomUnit))
+	if rewards.LT(sdkmath.LegacyZeroDec()) {
+		k.Logger(ctx).Error("Calculate_Interest", "Failed to calculate user revenue！")
+		return rewards, types.ErrCalculateInterest.Wrap("withdraw coins amount too small")
 	}
-	totalSupply := sdk.NewDec(types.CaclTotalSupply)
-	rate := sdk.OneDec().Quo(totalSupply)
-	rewards := blockRewards.Mul(sdk.NewDecFromInt(totalStaking).Mul(rate)).Mul(sdk.NewDecWithPrec(1, params.BaseDenomUnit))
-	if rewards.IsNegative() {
-		return sdk.ZeroDec()
-	}
-	return rewards
+	return
 }
 
-// Delegation get the delegation interface for a particular set of delegator and validator addresses
-func (k Keeper) Delegation(ctx sdk.Context, addrDel sdk.AccAddress, addrVal sdk.ValAddress) stakingtypes.DelegationI {
-	bond, ok := k.GetDelegation(ctx, addrDel, addrVal)
-	if !ok {
-		return nil
-	}
+func RoundUpToFourDecimals(x float64) float64 {
+	return math.Ceil(x*10000) / 10000
+}
 
-	return bond
+func (k *Keeper) Delegation(ctx context.Context, addrDel sdk.AccAddress, addrVal sdk.ValAddress) (stakingtypes.DelegationI, error) {
+	bond, err := k.GetDelegation(ctx, addrDel, addrVal)
+	if err != nil {
+		return nil, err
+	}
+	return bond, nil
 }

@@ -48,6 +48,12 @@ func TestTxCommands(t *testing.T) {
 		{"yes", []string{"vote", "1", "yes"}, &types.MsgVote{Voter: signer, ProposalId: 1, Option: types.VoteOptionYes}},
 		{"no", []string{"vote", "2", "NO"}, &types.MsgVote{Voter: signer, ProposalId: 2, Option: types.VoteOptionNo}},
 		{"update", []string{"submit-equity-update", "region-1", target, signer}, &types.MsgSubmitEquityUpdate{Proposer: signer, RegionId: "region-1", Addresses: []string{target, signer}}},
+		{"treasury-receivers", []string{"set-treasury-receivers", "usa", target, signer}, &types.MsgSetTreasuryReceivers{Authority: signer, RegionId: "usa", Addresses: []string{target, signer}}},
+		{"single-receiver", []string{"set-treasury-receivers", "usa", target}, &types.MsgSetTreasuryReceivers{Authority: signer, RegionId: "usa", Addresses: []string{target}}},
+		{"clear-receivers", []string{"set-treasury-receivers", "usa"}, &types.MsgSetTreasuryReceivers{Authority: signer, RegionId: "usa"}},
+		{"missing-receiver-region", []string{"set-treasury-receivers"}, nil},
+		{"too-many-receivers", []string{"set-treasury-receivers", "usa", target, signer, target}, nil},
+		{"duplicate-receivers", []string{"set-treasury-receivers", "usa", target, target}, nil},
 		{"clear", []string{"submit-equity-update", "region-1"}, &types.MsgSubmitEquityUpdate{Proposer: signer, RegionId: "region-1"}},
 		{"submit-freeze", []string{"submit-freeze-equity", "region-1", target}, &types.MsgSubmitFreezeEquity{Proposer: signer, RegionId: "region-1", Addresses: []string{target}}},
 		{"submit-unfreeze", []string{"submit-unfreeze-equity", "region-1", target}, &types.MsgSubmitUnfreezeEquity{Proposer: signer, RegionId: "region-1", Addresses: []string{target}}},
@@ -82,7 +88,7 @@ func TestTxCommands(t *testing.T) {
 		{"removed-proposal", []string{"submit-proposal", removedProposal}, nil},
 	}
 
-	require.Len(t, GetTxCmd().Commands(), 11)
+	require.Len(t, GetTxCmd().Commands(), 12)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := GetTxCmd()

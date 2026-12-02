@@ -3,6 +3,7 @@ package types
 const (
 	EventTypeSubmitProposal       = "submit_proposal"
 	EventTypeVote                 = "vote"
+	EventTypeSetTreasuryReceivers = "set_treasury_receivers"
 	EventTypeVetoProposal         = "veto_proposal"
 	EventTypeTallyProposal        = "tally_proposal"
 	EventTypeSubmitEquityUpdate   = "submit_equity_update"

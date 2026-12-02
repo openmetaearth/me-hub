@@ -30,6 +30,7 @@ const (
 	Msg_UnfreezeRegion_FullMethodName       = "/metaearth.regiongov.Msg/UnfreezeRegion"
 	Msg_FreezeEquity_FullMethodName         = "/metaearth.regiongov.Msg/FreezeEquity"
 	Msg_UnfreezeEquity_FullMethodName       = "/metaearth.regiongov.Msg/UnfreezeEquity"
+	Msg_SetTreasuryReceivers_FullMethodName = "/metaearth.regiongov.Msg/SetTreasuryReceivers"
 )
 
 // MsgClient is the client API for Msg service.
@@ -39,7 +40,7 @@ type MsgClient interface {
 	// SubmitProposal opens a treasury withdrawal or region-operator replacement
 	// vote.
 	SubmitProposal(ctx context.Context, in *MsgSubmitProposal, opts ...grpc.CallOption) (*MsgSubmitProposalResponse, error)
-	// Vote casts or, for the dao only, overwrites a ballot.
+	// Vote casts a ballot. Each voter can vote only once per proposal.
 	Vote(ctx context.Context, in *MsgVote, opts ...grpc.CallOption) (*MsgVoteResponse, error)
 	// SubmitEquityUpdate asks the dao to replace one region's equity addresses.
 	SubmitEquityUpdate(ctx context.Context, in *MsgSubmitEquityUpdate, opts ...grpc.CallOption) (*MsgSubmitEquityUpdateResponse, error)
@@ -59,6 +60,8 @@ type MsgClient interface {
 	FreezeEquity(ctx context.Context, in *MsgFreezeEquity, opts ...grpc.CallOption) (*MsgFreezeEquityResponse, error)
 	// UnfreezeEquity restores one equity address immediately.
 	UnfreezeEquity(ctx context.Context, in *MsgUnfreezeEquity, opts ...grpc.CallOption) (*MsgUnfreezeEquityResponse, error)
+	// SetTreasuryReceivers replaces a region's additional receivers (0-2). An empty list clears them.
+	SetTreasuryReceivers(ctx context.Context, in *MsgSetTreasuryReceivers, opts ...grpc.CallOption) (*MsgSetTreasuryReceiversResponse, error)
 }
 
 type msgClient struct {
@@ -168,6 +171,15 @@ func (c *msgClient) UnfreezeEquity(ctx context.Context, in *MsgUnfreezeEquity, o
 	return out, nil
 }
 
+func (c *msgClient) SetTreasuryReceivers(ctx context.Context, in *MsgSetTreasuryReceivers, opts ...grpc.CallOption) (*MsgSetTreasuryReceiversResponse, error) {
+	out := new(MsgSetTreasuryReceiversResponse)
+	err := c.cc.Invoke(ctx, Msg_SetTreasuryReceivers_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MsgServer is the server API for Msg service.
 // All implementations must embed UnimplementedMsgServer
 // for forward compatibility
@@ -175,7 +187,7 @@ type MsgServer interface {
 	// SubmitProposal opens a treasury withdrawal or region-operator replacement
 	// vote.
 	SubmitProposal(context.Context, *MsgSubmitProposal) (*MsgSubmitProposalResponse, error)
-	// Vote casts or, for the dao only, overwrites a ballot.
+	// Vote casts a ballot. Each voter can vote only once per proposal.
 	Vote(context.Context, *MsgVote) (*MsgVoteResponse, error)
 	// SubmitEquityUpdate asks the dao to replace one region's equity addresses.
 	SubmitEquityUpdate(context.Context, *MsgSubmitEquityUpdate) (*MsgSubmitEquityUpdateResponse, error)
@@ -195,6 +207,8 @@ type MsgServer interface {
 	FreezeEquity(context.Context, *MsgFreezeEquity) (*MsgFreezeEquityResponse, error)
 	// UnfreezeEquity restores one equity address immediately.
 	UnfreezeEquity(context.Context, *MsgUnfreezeEquity) (*MsgUnfreezeEquityResponse, error)
+	// SetTreasuryReceivers replaces a region's additional receivers (0-2). An empty list clears them.
+	SetTreasuryReceivers(context.Context, *MsgSetTreasuryReceivers) (*MsgSetTreasuryReceiversResponse, error)
 	mustEmbedUnimplementedMsgServer()
 }
 
@@ -234,6 +248,9 @@ func (UnimplementedMsgServer) FreezeEquity(context.Context, *MsgFreezeEquity) (*
 }
 func (UnimplementedMsgServer) UnfreezeEquity(context.Context, *MsgUnfreezeEquity) (*MsgUnfreezeEquityResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UnfreezeEquity not implemented")
+}
+func (UnimplementedMsgServer) SetTreasuryReceivers(context.Context, *MsgSetTreasuryReceivers) (*MsgSetTreasuryReceiversResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetTreasuryReceivers not implemented")
 }
 func (UnimplementedMsgServer) mustEmbedUnimplementedMsgServer() {}
 
@@ -446,6 +463,24 @@ func _Msg_UnfreezeEquity_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_SetTreasuryReceivers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetTreasuryReceivers)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetTreasuryReceivers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_SetTreasuryReceivers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetTreasuryReceivers(ctx, req.(*MsgSetTreasuryReceivers))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Msg_ServiceDesc is the grpc.ServiceDesc for Msg service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -496,6 +531,10 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UnfreezeEquity",
 			Handler:    _Msg_UnfreezeEquity_Handler,
+		},
+		{
+			MethodName: "SetTreasuryReceivers",
+			Handler:    _Msg_SetTreasuryReceivers_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

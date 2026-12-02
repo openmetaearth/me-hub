@@ -19,16 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion7
 
 const (
-	Query_Params_FullMethodName         = "/metaearth.regiongov.Query/Params"
-	Query_Proposal_FullMethodName       = "/metaearth.regiongov.Query/Proposal"
-	Query_Proposals_FullMethodName      = "/metaearth.regiongov.Query/Proposals"
-	Query_Votes_FullMethodName          = "/metaearth.regiongov.Query/Votes"
-	Query_Electors_FullMethodName       = "/metaearth.regiongov.Query/Electors"
-	Query_Equity_FullMethodName         = "/metaearth.regiongov.Query/Equity"
-	Query_RegionFreeze_FullMethodName   = "/metaearth.regiongov.Query/RegionFreeze"
-	Query_EquityFreezes_FullMethodName  = "/metaearth.regiongov.Query/EquityFreezes"
-	Query_PendingAction_FullMethodName  = "/metaearth.regiongov.Query/PendingAction"
-	Query_PendingActions_FullMethodName = "/metaearth.regiongov.Query/PendingActions"
+	Query_Params_FullMethodName            = "/metaearth.regiongov.Query/Params"
+	Query_Proposal_FullMethodName          = "/metaearth.regiongov.Query/Proposal"
+	Query_Proposals_FullMethodName         = "/metaearth.regiongov.Query/Proposals"
+	Query_Votes_FullMethodName             = "/metaearth.regiongov.Query/Votes"
+	Query_Electors_FullMethodName          = "/metaearth.regiongov.Query/Electors"
+	Query_Equity_FullMethodName            = "/metaearth.regiongov.Query/Equity"
+	Query_TreasuryReceivers_FullMethodName = "/metaearth.regiongov.Query/TreasuryReceivers"
+	Query_RegionFreeze_FullMethodName      = "/metaearth.regiongov.Query/RegionFreeze"
+	Query_EquityFreezes_FullMethodName     = "/metaearth.regiongov.Query/EquityFreezes"
+	Query_PendingAction_FullMethodName     = "/metaearth.regiongov.Query/PendingAction"
+	Query_PendingActions_FullMethodName    = "/metaearth.regiongov.Query/PendingActions"
 )
 
 // QueryClient is the client API for Query service.
@@ -47,6 +48,8 @@ type QueryClient interface {
 	Electors(ctx context.Context, in *QueryElectorsRequest, opts ...grpc.CallOption) (*QueryElectorsResponse, error)
 	// Equity queries the public equity addresses of one region.
 	Equity(ctx context.Context, in *QueryEquityRequest, opts ...grpc.CallOption) (*QueryEquityResponse, error)
+	// TreasuryReceivers returns a region's DAO-configured treasury receiver addresses.
+	TreasuryReceivers(ctx context.Context, in *QueryTreasuryReceiversRequest, opts ...grpc.CallOption) (*QueryTreasuryReceiversResponse, error)
 	// RegionFreeze queries whether a region is frozen.
 	RegionFreeze(ctx context.Context, in *QueryRegionFreezeRequest, opts ...grpc.CallOption) (*QueryRegionFreezeResponse, error)
 	// EquityFreezes queries frozen equity addresses of one region.
@@ -119,6 +122,15 @@ func (c *queryClient) Equity(ctx context.Context, in *QueryEquityRequest, opts .
 	return out, nil
 }
 
+func (c *queryClient) TreasuryReceivers(ctx context.Context, in *QueryTreasuryReceiversRequest, opts ...grpc.CallOption) (*QueryTreasuryReceiversResponse, error) {
+	out := new(QueryTreasuryReceiversResponse)
+	err := c.cc.Invoke(ctx, Query_TreasuryReceivers_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *queryClient) RegionFreeze(ctx context.Context, in *QueryRegionFreezeRequest, opts ...grpc.CallOption) (*QueryRegionFreezeResponse, error) {
 	out := new(QueryRegionFreezeResponse)
 	err := c.cc.Invoke(ctx, Query_RegionFreeze_FullMethodName, in, out, opts...)
@@ -171,6 +183,8 @@ type QueryServer interface {
 	Electors(context.Context, *QueryElectorsRequest) (*QueryElectorsResponse, error)
 	// Equity queries the public equity addresses of one region.
 	Equity(context.Context, *QueryEquityRequest) (*QueryEquityResponse, error)
+	// TreasuryReceivers returns a region's DAO-configured treasury receiver addresses.
+	TreasuryReceivers(context.Context, *QueryTreasuryReceiversRequest) (*QueryTreasuryReceiversResponse, error)
 	// RegionFreeze queries whether a region is frozen.
 	RegionFreeze(context.Context, *QueryRegionFreezeRequest) (*QueryRegionFreezeResponse, error)
 	// EquityFreezes queries frozen equity addresses of one region.
@@ -203,6 +217,9 @@ func (UnimplementedQueryServer) Electors(context.Context, *QueryElectorsRequest)
 }
 func (UnimplementedQueryServer) Equity(context.Context, *QueryEquityRequest) (*QueryEquityResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Equity not implemented")
+}
+func (UnimplementedQueryServer) TreasuryReceivers(context.Context, *QueryTreasuryReceiversRequest) (*QueryTreasuryReceiversResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TreasuryReceivers not implemented")
 }
 func (UnimplementedQueryServer) RegionFreeze(context.Context, *QueryRegionFreezeRequest) (*QueryRegionFreezeResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegionFreeze not implemented")
@@ -337,6 +354,24 @@ func _Query_Equity_Handler(srv interface{}, ctx context.Context, dec func(interf
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_TreasuryReceivers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTreasuryReceiversRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).TreasuryReceivers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_TreasuryReceivers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).TreasuryReceivers(ctx, req.(*QueryTreasuryReceiversRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Query_RegionFreeze_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(QueryRegionFreezeRequest)
 	if err := dec(in); err != nil {
@@ -439,6 +474,10 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Equity",
 			Handler:    _Query_Equity_Handler,
+		},
+		{
+			MethodName: "TreasuryReceivers",
+			Handler:    _Query_TreasuryReceivers_Handler,
 		},
 		{
 			MethodName: "RegionFreeze",

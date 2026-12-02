@@ -10,6 +10,7 @@ import (
 
 func RegisterCodec(cdc *codec.LegacyAmino) {
 	cdc.RegisterConcrete(&MsgSubmitProposal{}, "regiongov/MsgSubmitProposal", nil)
+	cdc.RegisterConcrete(&MsgSetTreasuryReceivers{}, "regiongov/MsgSetTreasuryReceivers", nil)
 	cdc.RegisterConcrete(&MsgVote{}, "regiongov/MsgVote", nil)
 	cdc.RegisterConcrete(&MsgSubmitEquityUpdate{}, "regiongov/MsgSubmitEquityUpdate", nil)
 	cdc.RegisterConcrete(&MsgSubmitFreezeEquity{}, "regiongov/MsgSubmitFreezeEquity", nil)
@@ -26,6 +27,7 @@ func RegisterInterfaces(registry cdctypes.InterfaceRegistry) {
 	registry.RegisterImplementations((*sdk.Msg)(nil),
 		&MsgSubmitProposal{},
 		&MsgVote{},
+		&MsgSetTreasuryReceivers{},
 		&MsgSubmitEquityUpdate{},
 		&MsgSubmitFreezeEquity{},
 		&MsgSubmitUnfreezeEquity{},

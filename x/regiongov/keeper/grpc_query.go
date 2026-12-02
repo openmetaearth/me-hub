@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"context"
+	"strings"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"google.golang.org/grpc/codes"
@@ -85,6 +86,18 @@ func (k Keeper) Equity(goCtx context.Context, req *types.QueryEquityRequest) (*t
 		equity = types.RegionEquity{RegionId: req.RegionId}
 	}
 	return &types.QueryEquityResponse{Equity: equity}, nil
+}
+
+func (k Keeper) TreasuryReceivers(goCtx context.Context, req *types.QueryTreasuryReceiversRequest) (*types.QueryTreasuryReceiversResponse, error) {
+	if req == nil || req.RegionId == "" {
+		return nil, status.Error(codes.InvalidArgument, "region_id is required")
+	}
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	receivers, found := k.GetTreasuryReceivers(ctx, req.RegionId)
+	if !found {
+		receivers = types.RegionTreasuryReceivers{RegionId: strings.ToLower(req.RegionId), Addresses: []string{}}
+	}
+	return &types.QueryTreasuryReceiversResponse{TreasuryReceivers: receivers}, nil
 }
 
 func (k Keeper) RegionFreeze(goCtx context.Context, req *types.QueryRegionFreezeRequest) (*types.QueryRegionFreezeResponse, error) {

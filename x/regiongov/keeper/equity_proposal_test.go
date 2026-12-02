@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/openmetaearth/me-hub/app/params"
@@ -47,7 +48,7 @@ func (s *KeeperTestSuite) TestEquityProposalApprovalAndTransfer() {
 	s.Require().Equal(uint32(51), s.App.RegionGovKeeper.GetParams(s.Ctx).PassThresholdPercent)
 
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 	withdrawal.Amount = sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 100))
 	receiver := sdk.MustAccAddressFromBech32(withdrawal.Receiver)
 	region, found := s.App.StakingKeeper.GetRegion(s.Ctx, "usa")
@@ -85,13 +86,13 @@ func (s *KeeperTestSuite) TestEquityProposalApprovalAndTransfer() {
 	s.endBlockAt(end)
 	s.Require().Equal(types.ProposalStatusPassed, s.mustProposal(id).Status)
 	s.Require().Equal(before.Amount.SubRaw(100), s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom).Amount)
-	s.Require().Equal(sdk.NewInt(100), s.App.BankKeeper.GetBalance(s.Ctx, receiver, params.BaseDenom).Amount)
+	s.Require().Equal(sdkmath.NewInt(100), s.App.BankKeeper.GetBalance(s.Ctx, receiver, params.BaseDenom).Amount)
 
 	s.Ctx = s.Ctx.WithEventManager(sdk.NewEventManager())
 	s.endBlockAt(end.Add(time.Second))
 	s.Require().Empty(s.Ctx.EventManager().Events())
 	s.Require().Equal(before.Amount.SubRaw(100), s.App.BankKeeper.GetBalance(s.Ctx, treasury, params.BaseDenom).Amount)
-	s.Require().Equal(sdk.NewInt(100), s.App.BankKeeper.GetBalance(s.Ctx, receiver, params.BaseDenom).Amount)
+	s.Require().Equal(sdkmath.NewInt(100), s.App.BankKeeper.GetBalance(s.Ctx, receiver, params.BaseDenom).Amount)
 }
 
 func (s *KeeperTestSuite) TestEquityProposalRequiresAllThreeApprovals() {
@@ -101,21 +102,20 @@ func (s *KeeperTestSuite) TestEquityProposalRequiresAllThreeApprovals() {
 		RegionId: "usa", Addresses: append(append([]string{}, equities...), operator, s.Dao.GlobalDao),
 	})
 	withdrawal := s.withdrawal("usa")
-	withdrawal.Receiver = sample.AccAddress()
+	withdrawal.Receiver = s.configuredReceiver("usa")
 	var rejected []uint64
 	for _, tc := range []struct {
 		name      string
 		equityYes int
 		operator  types.VoteOption
-		daoYes    bool
-		daoVeto   bool
+		dao       types.VoteOption
 	}{
-		{name: "missing operator", equityYes: 3, daoYes: true},
+		{name: "missing operator", equityYes: 3, dao: types.VoteOptionYes},
 		{name: "missing dao", equityYes: 3, operator: types.VoteOptionYes},
-		{name: "below equity threshold", equityYes: 1, operator: types.VoteOptionYes, daoYes: true},
-		{name: "approvers are not equity votes", operator: types.VoteOptionYes, daoYes: true},
-		{name: "operator no is not an immediate veto", equityYes: 3, operator: types.VoteOptionNo, daoYes: true},
-		{name: "dao final no rejects at voting end", equityYes: 3, operator: types.VoteOptionYes, daoYes: true, daoVeto: true},
+		{name: "below equity threshold", equityYes: 1, operator: types.VoteOptionYes, dao: types.VoteOptionYes},
+		{name: "approvers are not equity votes", operator: types.VoteOptionYes, dao: types.VoteOptionYes},
+		{name: "operator no is not an immediate veto", equityYes: 3, operator: types.VoteOptionNo, dao: types.VoteOptionYes},
+		{name: "dao no rejects at voting end", equityYes: 3, operator: types.VoteOptionYes, dao: types.VoteOptionNo},
 	} {
 		s.Run(tc.name, func() {
 			id := s.submit(equities[0], withdrawal)
@@ -128,19 +128,10 @@ func (s *KeeperTestSuite) TestEquityProposalRequiresAllThreeApprovals() {
 				s.Require().NoError(s.vote(operator, id, tc.operator))
 				s.Require().ErrorIs(s.vote(operator, id, types.VoteOptionYes), types.ErrAlreadyVoted)
 			}
-			if tc.daoYes {
-				s.Require().NoError(s.vote(s.Dao.GlobalDao, id, types.VoteOptionYes))
+			if tc.dao != types.VoteOptionUnspecified {
+				s.Require().NoError(s.vote(s.Dao.GlobalDao, id, tc.dao))
 			}
 			s.Require().Equal(types.ProposalStatusVoting, s.mustProposal(id).Status)
-			if tc.daoVeto {
-				s.Require().NoError(s.vote(s.Dao.GlobalDao, id, types.VoteOptionNo))
-				s.Require().Equal(types.DaoVoteNo, s.mustProposal(id).DaoVote)
-				s.Require().Equal(types.ProposalStatusVoting, s.mustProposal(id).Status)
-				s.Require().NoError(s.vote(s.Dao.GlobalDao, id, types.VoteOptionYes))
-				s.Require().NoError(s.vote(s.Dao.GlobalDao, id, types.VoteOptionNo))
-				s.Require().Equal(types.ProposalStatusVoting, s.mustProposal(id).Status)
-				s.Require().Equal(types.DaoVoteNo, s.mustProposal(id).DaoVote)
-			}
 		})
 	}
 	s.endBlockAt(s.mustProposal(rejected[0]).VotingEndTime)

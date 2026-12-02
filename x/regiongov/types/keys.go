@@ -2,6 +2,7 @@ package types
 
 import (
 	"encoding/binary"
+	"strings"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -34,7 +35,8 @@ var (
 	EquityFreezePrefix  = []byte{0x15}
 	PendingActionPrefix = []byte{0x16}
 	// VotingQueuePrefix indexes open proposals by voting end time.
-	VotingQueuePrefix = []byte{0x17}
+	VotingQueuePrefix       = []byte{0x17}
+	TreasuryReceiversPrefix = []byte{0x18}
 )
 
 // Uint64ToBytes encodes an id so store iteration follows numeric order.
@@ -67,6 +69,11 @@ func VoteKey(proposalID uint64, voter string) []byte {
 // VotePrefixByProposal returns the prefix of every ballot on a proposal.
 func VotePrefixByProposal(proposalID uint64) []byte {
 	return append(append([]byte{}, VotePrefix...), Uint64ToBytes(proposalID)...)
+}
+
+// TreasuryReceiversKey stores the DAO-configured pair separately from equity membership.
+func TreasuryReceiversKey(regionID string) []byte {
+	return append(append([]byte{}, TreasuryReceiversPrefix...), strings.ToLower(regionID)...)
 }
 
 // EquityKey returns the store key of one region's equity list.

@@ -6,8 +6,9 @@ var (
 	ParamsKey = []byte{0x01}
 
 	// CoinAmountKey is the key to use for the coin amount store.
-	CoinAmountKey         = []byte{0x02}
-	PerBlockCoinAmountKey = []byte{0x03}
+	CoinAmountKey           = []byte{0x02}
+	PerBlockCoinAmountKey   = []byte{0x03}
+	IssuanceHeightOffsetKey = []byte{0x04} // absent on existing databases: schedule follows chain height
 )
 
 const (

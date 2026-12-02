@@ -3,7 +3,7 @@ package keeper
 import (
 	"testing"
 
-	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkmath "cosmossdk.io/math"
 	"github.com/stretchr/testify/require"
 
 	minttypes "github.com/openmetaearth/me-hub/x/wmint/types"
@@ -35,6 +35,30 @@ func TestGetRewardsByHeight(t *testing.T) {
 		toHeight   int64
 		wantUMEC   int64
 	}{
+		{
+			name:       "genesis delegation includes height zero",
+			fromHeight: 0,
+			toHeight:   5,
+			wantUMEC:   perBlockUMEC[0] * 5,
+		},
+		{
+			name:       "reversed range earns zero",
+			fromHeight: 2,
+			toHeight:   1,
+			wantUMEC:   0,
+		},
+		{
+			name:       "last nonzero reward period",
+			fromHeight: 70*y + 1,
+			toHeight:   71*y + 2,
+			wantUMEC:   y * 10000,
+		},
+		{
+			name:       "distant height earns zero without walking periods",
+			fromHeight: 1 << 62,
+			toHeight:   1<<62 + 5,
+			wantUMEC:   0,
+		},
 		{
 			name:       "same period (year 1): zero blocks when fromHeight==toHeight",
 			fromHeight: 100,
@@ -116,7 +140,7 @@ func TestGetRewardsByHeight(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			got := k.getRewardsByHeight(tc.fromHeight, tc.toHeight)
-			want := sdk.NewDecFromInt(sdk.NewInt(tc.wantUMEC))
+			want := sdkmath.LegacyNewDecFromInt(sdkmath.NewInt(tc.wantUMEC))
 			require.True(t, want.Equal(got),
 				"fromHeight=%d toHeight=%d: want %s, got %s",
 				tc.fromHeight, tc.toHeight, want, got,

@@ -4,13 +4,14 @@ import (
 	"testing"
 	"time"
 
-	cmtbftdb "github.com/cometbft/cometbft-db"
-	"github.com/cometbft/cometbft/libs/log"
+	"cosmossdk.io/log"
+	"cosmossdk.io/store"
+	"cosmossdk.io/store/metrics"
+	storetypes "cosmossdk.io/store/types"
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	dbm "github.com/cosmos/cosmos-db"
 	"github.com/cosmos/cosmos-sdk/codec"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
-	"github.com/cosmos/cosmos-sdk/store"
-	storetypes "github.com/cosmos/cosmos-sdk/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/stretchr/testify/require"
 
@@ -53,6 +54,7 @@ func TestInitExportGenesis(t *testing.T) {
 		Electors: []types.Elector{{ProposalId: 1, Operator: operatorAcc, RegionId: "cn"}},
 		Votes:    []types.Vote{{ProposalId: 1, Voter: operatorAcc, Option: types.VoteOptionYes}},
 		Equities: []types.RegionEquity{{RegionId: "cn", Addresses: []string{equity}}},
+		TreasuryReceivers: []types.RegionTreasuryReceivers{{RegionId: "cn", Addresses: []string{receiver, equity}}},
 		RegionFreezes: []types.RegionFreeze{{
 			RegionId: "us",
 			Frozen:   true,
@@ -85,6 +87,7 @@ func TestInitExportGenesis(t *testing.T) {
 	require.Equal(t, genesis.Electors, exported.Electors)
 	require.Equal(t, genesis.Votes, exported.Votes)
 	require.Equal(t, genesis.Equities, exported.Equities)
+	require.Equal(t, genesis.TreasuryReceivers, exported.TreasuryReceivers)
 	require.Equal(t, genesis.RegionFreezes, exported.RegionFreezes)
 	require.Equal(t, genesis.EquityFreezes, exported.EquityFreezes)
 	require.Equal(t, genesis.PendingActions, exported.PendingActions)
@@ -100,6 +103,26 @@ func TestInitExportGenesis(t *testing.T) {
 	elector, found := legacyKeeper.GetElector(legacyCtx, 1, operatorAcc)
 	require.True(t, found)
 	require.Equal(t, operatorAcc, elector.Operator)
+}
+
+func TestGenesisExportsOnlyConfiguredTreasuryReceivers(t *testing.T) {
+	genesis := types.DefaultGenesis()
+	single := types.RegionTreasuryReceivers{RegionId: "chn", Addresses: []string{sample.AccAddress()}}
+	genesis.TreasuryReceivers = []types.RegionTreasuryReceivers{single, {RegionId: "usa"}}
+	require.NoError(t, genesis.Validate())
+
+	k, ctx := newKeeper(t)
+	regiongov.InitGenesis(ctx, k, *genesis)
+	require.Equal(t, []types.RegionTreasuryReceivers{single}, regiongov.ExportGenesis(ctx, k).TreasuryReceivers)
+}
+
+func TestGenesisRejectsDuplicateTreasuryReceiverRegions(t *testing.T) {
+	genesis := types.DefaultGenesis()
+	addresses := []string{sample.AccAddress(), sample.AccAddress()}
+	genesis.TreasuryReceivers = []types.RegionTreasuryReceivers{
+		{RegionId: "USA", Addresses: addresses}, {RegionId: "usa", Addresses: addresses},
+	}
+	require.ErrorContains(t, genesis.Validate(), "duplicate treasury receivers for region usa")
 }
 
 func TestQueryParams(t *testing.T) {
@@ -126,9 +149,9 @@ func TestInitGenesisPreservesConfiguredMinVotingPeriod(t *testing.T) {
 // Genesis import/export and parameter queries do not call other modules.
 func newKeeper(t *testing.T) (keeper.Keeper, sdk.Context) {
 	t.Helper()
-	storeKey := sdk.NewKVStoreKey(types.StoreKey)
-	db := cmtbftdb.NewMemDB()
-	stateStore := store.NewCommitMultiStore(db)
+	storeKey := storetypes.NewKVStoreKey(types.StoreKey)
+	db := dbm.NewMemDB()
+	stateStore := store.NewCommitMultiStore(db, log.NewNopLogger(), metrics.NewNoOpMetrics())
 	stateStore.MountStoreWithDB(storeKey, storetypes.StoreTypeIAVL, db)
 	require.NoError(t, stateStore.LoadLatestVersion())
 
