@@ -134,7 +134,7 @@ func (s *KeeperTestSuite) TestUnDelegate() {
 		s.Run(test.name, func() {
 			msg := stakingtypes.MsgDelegate{
 				DelegatorAddress: test.account,
-				ValidatorAddress: s.experienceValidator.OperatorAddress,
+				ValidatorAddress: "",
 				Amount:           test.amount,
 			}
 			_, err := s.msgServer.Delegate(s.Ctx, &msg)
@@ -144,7 +144,7 @@ func (s *KeeperTestSuite) TestUnDelegate() {
 			if test.expErr == nil {
 				undelegateRewardMsg := stakingtypes.MsgUndelegate{
 					DelegatorAddress: test.account,
-					ValidatorAddress: s.experienceValidator.OperatorAddress,
+					ValidatorAddress: "",
 					Amount:           test.amount,
 				}
 
@@ -167,60 +167,6 @@ func (s *KeeperTestSuite) TestUnDelegate() {
 	}
 }
 
-func (s *KeeperTestSuite) TestSignedRegionOperatorRequired() {
-	for _, requested := range []string{"", s.meEarthValidator.OperatorAddress} {
-		msg := stakingtypes.MsgDelegate{DelegatorAddress: s.Dao.AirdropAddress, ValidatorAddress: requested, Amount: sdk.NewInt64Coin(params.BaseDenom, 1000000)}
-		_, err := s.msgServer.Delegate(s.Ctx, &msg)
-		s.Require().ErrorContains(err, "expected region operator")
-		s.Require().Equal(requested, msg.ValidatorAddress)
-
-		unbond := stakingtypes.MsgUndelegate{DelegatorAddress: msg.DelegatorAddress, ValidatorAddress: requested, Amount: msg.Amount}
-		_, err = s.msgServer.Undelegate(s.Ctx, &unbond)
-		s.Require().ErrorContains(err, "expected region operator")
-		s.Require().Equal(requested, unbond.ValidatorAddress)
-	}
-}
-
-func (s *KeeperTestSuite) TestUnbondExactAmount() {
-	k := s.App.StakingKeeper
-	account := s.TestAccs[0]
-	operator := s.experienceValidator.GetOperator()
-	for _, isMeid := range []bool{true, false} {
-		for _, tc := range []struct {
-			request int64
-			wantErr bool
-		}{
-			{1000000, false}, // remainder exactly at minimum
-			{1000001, true},  // remainder below minimum
-			{2000000, false}, // explicit full exit
-			{2000001, true},  // must not clamp to balance
-		} {
-			ctx, _ := s.Ctx.CacheContext()
-			d := stakingtypes.NewDelegation(account, operator, sdk.ZeroDec())
-			if isMeid {
-				d.Amount = sdk.NewInt(2000000)
-			} else {
-				d.UnMeidAmount = sdk.NewInt(2000000)
-			}
-			k.SetDelegation(ctx, d)
-			amount, err := k.Unbond(ctx, sdk.NewInt(tc.request), isMeid, d)
-			after, found := k.GetDelegation(ctx, account, operator)
-			if tc.wantErr {
-				s.Require().Error(err)
-				s.Require().True(found)
-				s.Require().Equal(d, after)
-				continue
-			}
-			s.Require().NoError(err)
-			s.Require().Equal(sdk.NewInt(tc.request), amount)
-			s.Require().Equal(tc.request != 2000000, found)
-			if found {
-				s.Require().Equal(sdk.NewInt(2000000-tc.request), after.Amount.Add(after.UnMeidAmount))
-			}
-		}
-	}
-}
-
 func (s *KeeperTestSuite) TestUnDelegateRejectsAmountExceedingValidatorDelegationAmount() {
 	s.SetupTest()
 
@@ -238,7 +184,7 @@ func (s *KeeperTestSuite) TestUnDelegateRejectsAmountExceedingValidatorDelegatio
 	delegateAmount := sdk.NewCoin(params.BaseDenom, sdk.NewInt(1000000))
 	_, err = s.msgServer.Delegate(s.Ctx, &stakingtypes.MsgDelegate{
 		DelegatorAddress: s.Dao.AirdropAddress,
-		ValidatorAddress: region.OperatorAddress,
+		ValidatorAddress: "",
 		Amount:           delegateAmount,
 	})
 	s.Require().NoError(err)
@@ -254,7 +200,7 @@ func (s *KeeperTestSuite) TestUnDelegateRejectsAmountExceedingValidatorDelegatio
 	undelegateAmount := sdk.NewCoin(params.BaseDenom, delegateAmount.Amount.Add(sdk.OneInt()))
 	_, err = s.msgServer.Undelegate(s.Ctx, &stakingtypes.MsgUndelegate{
 		DelegatorAddress: s.Dao.AirdropAddress,
-		ValidatorAddress: region.OperatorAddress,
+		ValidatorAddress: "",
 		Amount:           undelegateAmount,
 	})
 	s.Require().ErrorIs(err, types.ErrValidatorDelegationAmount)

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/x/staking/types"
 	flag "github.com/spf13/pflag"
 )
@@ -118,16 +117,8 @@ func flagSetDescriptionCreate() *flag.FlagSet {
 	return fs
 }
 
-func regionOperatorFlag(fs *flag.FlagSet) (sdk.ValAddress, error) {
-	operator, err := fs.GetString(FlagValidatorAddress)
-	if err != nil {
-		return nil, err
-	}
-	return sdk.ValAddressFromBech32(operator)
-}
-
 func FlagSetValidatorAddress() *flag.FlagSet {
 	fs := flag.NewFlagSet("", flag.ContinueOnError)
-	fs.String(FlagValidatorAddress, "", "Validator operator address of the delegator's current region")
+	fs.String(FlagValidatorAddress, "", "delegate to a validator (If it is empty, means delegate to exchequer)")
 	return fs
 }

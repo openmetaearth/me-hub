@@ -6,7 +6,6 @@ import (
 
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
@@ -51,30 +50,53 @@ func (k Keeper) Undelegate(ctx sdk.Context, delAddr sdk.AccAddress, valAddr sdk.
 }
 
 // Unbond unbonds a particular delegation and perform associated store operations.
-func (k Keeper) Unbond(ctx sdk.Context, delAmount math.Int, isMeid bool, delegation stakingtypes.Delegation) (math.Int, error) {
-	balance := &delegation.UnMeidAmount
+func (k Keeper) Unbond(ctx sdk.Context, delAmount math.Int, isMeid bool, delegation stakingtypes.Delegation) (amount math.Int, err error) {
+	// check if a delegation object exists in the store
+	var overAmount sdk.Int
 	if isMeid {
-		balance = &delegation.Amount
-	}
-	if !delAmount.IsPositive() || delAmount.GT(*balance) {
-		return sdk.ZeroInt(), types.ErrNotEnoughDelegationAmount
-	}
-	remaining := balance.Sub(delAmount)
-	if !remaining.IsZero() {
-		if err := types.CheckMinDelegate(remaining); err != nil {
-			return sdk.ZeroInt(), sdkerrors.ErrInvalidRequest.Wrapf("%s; request the full withdrawable balance %s%s to exit", err, balance.String(), params.BaseDenom)
+		if delegation.Amount.LTE(sdk.ZeroInt()) {
+			return amount, types.ErrNotEnoughDelegationAmount
 		}
+		if delAmount.GTE(delegation.Amount) {
+			delAmount = delegation.Amount
+			delegation.Amount = sdk.ZeroInt()
+		} else {
+			delegation.Amount = delegation.Amount.Sub(delAmount)
+		}
+		overAmount = delegation.Amount
+	} else {
+		if delegation.UnMeidAmount.LTE(sdk.ZeroInt()) {
+			return amount, types.ErrNotEnoughDelegationAmount
+		}
+		if delAmount.GTE(delegation.UnMeidAmount) {
+			delAmount = delegation.UnMeidAmount
+			delegation.UnMeidAmount = sdk.ZeroInt()
+		} else {
+			delegation.UnMeidAmount = delegation.UnMeidAmount.Sub(delAmount)
+		}
+		overAmount = delegation.UnMeidAmount
 	}
-	*balance = remaining
+	err = types.CheckMinDelegate(overAmount)
+	if err != nil {
+		amount = delAmount.Add(overAmount)
+		if isMeid {
+			delegation.Amount = sdk.ZeroInt()
+		} else {
+			delegation.UnMeidAmount = sdk.ZeroInt()
+		}
+	} else {
+		amount = delAmount
+	}
 	delegation.StartHeight = ctx.BlockHeight()
 	if delegation.UnMeidAmount.Add(delegation.Amount).Add(delegation.Unmovable).Equal(sdk.ZeroInt()) {
-		if err := k.removeDelegation(ctx, delegation); err != nil {
-			return sdk.ZeroInt(), err
+		err = k.removeDelegation(ctx, delegation)
+		if err != nil {
+			return amount, err
 		}
 	} else {
 		k.SetDelegation(ctx, delegation)
 	}
-	return delAmount, nil
+	return amount, nil
 }
 
 // bondedTokensToNotBonded transfers coins from the bonded to the not bonded pool within staking
