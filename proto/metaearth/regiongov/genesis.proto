@@ -25,7 +25,7 @@ message GenesisState {
   repeated RegionTreasuryReceivers treasury_receivers = 11 [(gogoproto.nullable) = false];
 }
 
-// RegionTreasuryReceivers contains only the two DAO-configured accounts.
+// RegionTreasuryReceivers contains up to two DAO-configured accounts.
 // The current region operator's account is resolved at proposal submission.
 message RegionTreasuryReceivers {
   string region_id = 1;

@@ -1380,7 +1380,7 @@ type MsgClient interface {
 	FreezeEquity(ctx context.Context, in *MsgFreezeEquity, opts ...grpc.CallOption) (*MsgFreezeEquityResponse, error)
 	// UnfreezeEquity restores one equity address immediately.
 	UnfreezeEquity(ctx context.Context, in *MsgUnfreezeEquity, opts ...grpc.CallOption) (*MsgUnfreezeEquityResponse, error)
-	// SetTreasuryReceivers replaces the two additional receivers for one region.
+	// SetTreasuryReceivers replaces a region's additional receivers (0-2). An empty list clears them.
 	SetTreasuryReceivers(ctx context.Context, in *MsgSetTreasuryReceivers, opts ...grpc.CallOption) (*MsgSetTreasuryReceiversResponse, error)
 }
 
@@ -1525,7 +1525,7 @@ type MsgServer interface {
 	FreezeEquity(context.Context, *MsgFreezeEquity) (*MsgFreezeEquityResponse, error)
 	// UnfreezeEquity restores one equity address immediately.
 	UnfreezeEquity(context.Context, *MsgUnfreezeEquity) (*MsgUnfreezeEquityResponse, error)
-	// SetTreasuryReceivers replaces the two additional receivers for one region.
+	// SetTreasuryReceivers replaces a region's additional receivers (0-2). An empty list clears them.
 	SetTreasuryReceivers(context.Context, *MsgSetTreasuryReceivers) (*MsgSetTreasuryReceiversResponse, error)
 }
 

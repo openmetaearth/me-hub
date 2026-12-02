@@ -151,7 +151,7 @@ func (m *GenesisState) GetTreasuryReceivers() []RegionTreasuryReceivers {
 	return nil
 }
 
-// RegionTreasuryReceivers contains only the two DAO-configured accounts.
+// RegionTreasuryReceivers contains up to two DAO-configured accounts.
 // The current region operator's account is resolved at proposal submission.
 type RegionTreasuryReceivers struct {
 	RegionId  string   `protobuf:"bytes,1,opt,name=region_id,json=regionId,proto3" json:"region_id,omitempty"`

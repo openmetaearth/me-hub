@@ -30,8 +30,8 @@ func (s *KeeperTestSuite) TestSetTreasuryReceivers() {
 		{operatorAccount(s.usaValidator.OperatorAddress), "usa", []string{b, a}, types.ErrUnauthorized},
 		{a, "usa", []string{b, a}, types.ErrUnauthorized},
 		{dao, "missing", []string{b, a}, types.ErrUnknownRegion},
-		{dao, "usa", nil, sdkerrors.ErrInvalidRequest},
-		{dao, "usa", []string{a}, sdkerrors.ErrInvalidRequest},
+		{a, "usa", nil, types.ErrUnauthorized},
+		{dao, "missing", nil, types.ErrUnknownRegion},
 		{dao, "usa", []string{a, b, dao}, sdkerrors.ErrInvalidRequest},
 		{dao, "usa", []string{a, strings.ToUpper(a)}, sdkerrors.ErrInvalidRequest},
 		{dao, "usa", []string{a, s.usaValidator.OperatorAddress}, sdkerrors.ErrInvalidRequest},
@@ -50,23 +50,33 @@ func (s *KeeperTestSuite) TestQueryTreasuryReceivers() {
 		_, err := keeper.TreasuryReceivers(s.Ctx, req)
 		s.Require().Equal(codes.InvalidArgument, status.Code(err))
 	}
-	_, err := keeper.TreasuryReceivers(s.Ctx, &types.QueryTreasuryReceiversRequest{RegionId: "missing"})
-	s.Require().Equal(codes.NotFound, status.Code(err))
+	// No receiver record is an empty result, even if the region is not registered.
+	for _, regionID := range []string{"MISSING", "USA"} {
+		res, err := keeper.TreasuryReceivers(s.Ctx, &types.QueryTreasuryReceiversRequest{RegionId: regionID})
+		s.Require().NoError(err)
+		s.Require().Equal(strings.ToLower(regionID), res.TreasuryReceivers.RegionId)
+		s.Require().Empty(res.TreasuryReceivers.Addresses)
+	}
 
 	req := &types.QueryTreasuryReceiversRequest{RegionId: "USA"}
-	res, err := keeper.TreasuryReceivers(s.Ctx, req)
-	s.Require().NoError(err)
-	s.Require().Equal("usa", res.TreasuryReceivers.RegionId)
-	s.Require().Empty(res.TreasuryReceivers.Addresses)
 
-	addresses := []string{sample.AccAddress(), sample.AccAddress()}
-	_, err = s.msgServer.SetTreasuryReceivers(s.Ctx, &types.MsgSetTreasuryReceivers{
-		Authority: s.Dao.GlobalDao, RegionId: "usa", Addresses: addresses,
-	})
-	s.Require().NoError(err)
-	res, err = keeper.TreasuryReceivers(s.Ctx, req)
-	s.Require().NoError(err)
-	s.Require().Equal(types.RegionTreasuryReceivers{RegionId: "usa", Addresses: addresses}, res.TreasuryReceivers)
+	pair := []string{sample.AccAddress(), sample.AccAddress()}
+	// Replace two with one, then clear directly from two and clear again.
+	for _, addresses := range [][]string{pair, pair[1:], pair, {}, nil} {
+		_, err := s.msgServer.SetTreasuryReceivers(s.Ctx, &types.MsgSetTreasuryReceivers{
+			Authority: s.Dao.GlobalDao, RegionId: "USA", Addresses: addresses,
+		})
+		s.Require().NoError(err)
+		res, err := keeper.TreasuryReceivers(s.Ctx, req)
+		s.Require().NoError(err)
+		s.Require().Equal("usa", res.TreasuryReceivers.RegionId)
+		if len(addresses) == 0 {
+			s.Require().Empty(res.TreasuryReceivers.Addresses)
+			s.Require().Empty(keeper.GetAllTreasuryReceivers(s.Ctx))
+		} else {
+			s.Require().Equal(addresses, res.TreasuryReceivers.Addresses)
+		}
+	}
 }
 
 func (s *KeeperTestSuite) TestTreasuryReceiverAtSubmission() {
@@ -75,10 +85,10 @@ func (s *KeeperTestSuite) TestTreasuryReceiverAtSubmission() {
 	chnOperator := s.addCountryRegion("chn")
 	chn := s.withdrawal("chn")
 	a, b := sample.AccAddress(), sample.AccAddress()
-	set := func(region, first, second string) {
+	set := func(region string, addresses ...string) {
 		s.T().Helper()
 		_, err := s.msgServer.SetTreasuryReceivers(s.Ctx, &types.MsgSetTreasuryReceivers{
-			Authority: dao, RegionId: region, Addresses: []string{first, second},
+			Authority: dao, RegionId: region, Addresses: addresses,
 		})
 		s.Require().NoError(err)
 	}
@@ -114,11 +124,17 @@ func (s *KeeperTestSuite) TestTreasuryReceiverAtSubmission() {
 	chn.Receiver = dao
 	s.submit(dao, usa, chn)
 
-	set("usa", sample.AccAddress(), sample.AccAddress())
-	reject(dao, usa)
+	set("usa", a)
+	reject(dao, usa) // b was removed by the single-address replacement.
 	usa.Receiver = a
+	s.submit(dao, usa)
+	set("usa", a, b)
+	set("usa")
 	reject(dao, usa)
-	s.submit(dao, chn) // Updating USA did not alter CHN.
+	usa.Receiver = b
+	reject(dao, usa)
+	usa.Receiver = operator
+	s.submit(dao, usa, chn) // Clearing USA affects neither its operator nor CHN's list.
 	s.Require().Equal(strings.ToUpper(a), s.mustProposal(open).Treasury.Withdrawals[0].Receiver)
 	s.Require().NoError(s.vote(operator, open, types.VoteOptionYes))
 	s.Require().NoError(s.vote(chnOperator, open, types.VoteOptionYes))

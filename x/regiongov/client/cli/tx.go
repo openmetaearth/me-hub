@@ -84,7 +84,7 @@ Submitting a proposal does not cast a yes vote; use the vote command separately.
 }
 
 func CmdSetTreasuryReceivers() *cobra.Command {
-	return newTxCommand("set-treasury-receivers [region-id] [address-1] [address-2]", "Replace both additional treasury receivers for a region as the DAO", cobra.ExactArgs(3),
+	return newTxCommand("set-treasury-receivers <region-id> [address-1] [address-2]", "Replace a region's additional treasury receivers as the DAO; omit addresses to clear the list", cobra.RangeArgs(1, 3),
 		func(ctx client.Context, args []string) (sdk.Msg, error) {
 			return &types.MsgSetTreasuryReceivers{Authority: ctx.GetFromAddress().String(), RegionId: args[0], Addresses: args[1:]}, nil
 		})

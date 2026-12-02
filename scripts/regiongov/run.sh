@@ -299,8 +299,7 @@ test_set_treasury_receivers_rejected() {
  # Argument/ValidateBasic failures must not broadcast or be mistaken for network errors.
  valoper=$(current_region_operator)
  uppercase=$(printf '%s' "$signer" | tr '[:lower:]' '[:upper:]')
- expect_invalid_receiver_args 'accepts 3 arg' "$signer"
- expect_invalid_receiver_args 'accepts 3 arg' "$signer" "$dao" "$signer"
+ expect_invalid_receiver_args 'accepts between 1 and 3 arg' "$signer" "$dao" "$signer"
  expect_invalid_receiver_args 'distinct' "$signer" "$uppercase"
  expect_invalid_receiver_args 'bech32|prefix' "$signer" "$valoper"
 }
@@ -336,8 +335,7 @@ check_receiver_proposal() {
 }
 
 # Standalone: use a disposable chain with fresh receiver settings and two funded treasuries.
-# There is no transaction to clear an originally unconfigured region's receiver pair.
-# Only REGION_ID is modified. Its final receiver pair is the val1 and val2 accounts.
+# Only REGION_ID's receiver list is modified; it is cleared again at the end.
 test_treasury_receiver_allowlist() {
  local operator other_operator dao first second
  [[ $REJECT_GAS =~ ^[1-9][0-9]*$ ]] || fail 'REJECT_GAS must be a positive fixed gas limit'
@@ -350,7 +348,7 @@ test_treasury_receiver_allowlist() {
   | assert_json 'length == (unique | length)'
  query treasury-receivers "$REGION_ID" | assert_json '(.treasury_receivers.addresses | length) == 0'
  query treasury-receivers "$OTHER_REGION_ID" | assert_json '(.treasury_receivers.addresses | length) == 0'
- printf 'Disposable-chain test: replacing both receivers of %s; final pair: %s %s\n' "$REGION_ID" "$first" "$second"
+ printf 'Disposable-chain test: replacing and clearing the receivers of %s\n' "$REGION_ID"
 
  check_receiver_proposal default-operators accept "$REGION_ID" "$operator" "$OTHER_REGION_ID" "$other_operator"
  check_receiver_proposal dao-not-implicit reject "$REGION_ID" "$dao"
@@ -367,6 +365,12 @@ test_treasury_receiver_allowlist() {
  check_receiver_proposal removed-second reject "$REGION_ID" "$other_operator"
  check_receiver_proposal replacement-first accept "$REGION_ID" "$first"
  check_receiver_proposal replacement-second accept "$REGION_ID" "$second"
+ send_tx "$DAO_KEY" set-treasury-receivers "$REGION_ID" "$second"
+ query treasury-receivers "$REGION_ID" | assert_json --arg a "$second" '.treasury_receivers.addresses == [$a]'
+ check_receiver_proposal removed-by-single reject "$REGION_ID" "$first"
+ send_tx "$DAO_KEY" set-treasury-receivers "$REGION_ID"
+ query treasury-receivers "$REGION_ID" | assert_json '(.treasury_receivers.addresses | length) == 0'
+ check_receiver_proposal removed-by-clear reject "$REGION_ID" "$second"
  check_receiver_proposal operator-still-allowed accept "$REGION_ID" "$operator"
 }
 
@@ -754,7 +758,7 @@ main() {
   printf '  all: run the ordered suite, stopping on the first failure; one operator replacement runs last\n'
   printf '%s\n' "${TESTS[@]}"
   printf '  test_operator_proposal_pass: standalone only; all covers success in the final DAO YES case\n'
-  printf '  test_treasury_receiver_allowlist: standalone on a disposable chain; overwrites REGION_ID receivers with val1/val2\n'
+  printf '  test_treasury_receiver_allowlist: standalone on a disposable chain; sets, replaces, and clears REGION_ID receivers\n'
   return
  fi
  (( $# == 1 )) || fail 'specify one command name'

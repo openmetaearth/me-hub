@@ -34,7 +34,7 @@ service Msg {
   rpc FreezeEquity(MsgFreezeEquity) returns (MsgFreezeEquityResponse);
   // UnfreezeEquity restores one equity address immediately.
   rpc UnfreezeEquity(MsgUnfreezeEquity) returns (MsgUnfreezeEquityResponse);
-  // SetTreasuryReceivers replaces the two additional receivers for one region.
+  // SetTreasuryReceivers replaces a region's additional receivers (0-2). An empty list clears them.
   rpc SetTreasuryReceivers(MsgSetTreasuryReceivers) returns (MsgSetTreasuryReceiversResponse);
 }
 

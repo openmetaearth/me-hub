@@ -105,6 +105,17 @@ func TestInitExportGenesis(t *testing.T) {
 	require.Equal(t, operatorAcc, elector.Operator)
 }
 
+func TestGenesisExportsOnlyConfiguredTreasuryReceivers(t *testing.T) {
+	genesis := types.DefaultGenesis()
+	single := types.RegionTreasuryReceivers{RegionId: "chn", Addresses: []string{sample.AccAddress()}}
+	genesis.TreasuryReceivers = []types.RegionTreasuryReceivers{single, {RegionId: "usa"}}
+	require.NoError(t, genesis.Validate())
+
+	k, ctx := newKeeper(t)
+	regiongov.InitGenesis(ctx, k, *genesis)
+	require.Equal(t, []types.RegionTreasuryReceivers{single}, regiongov.ExportGenesis(ctx, k).TreasuryReceivers)
+}
+
 func TestGenesisRejectsDuplicateTreasuryReceiverRegions(t *testing.T) {
 	genesis := types.DefaultGenesis()
 	addresses := []string{sample.AccAddress(), sample.AccAddress()}

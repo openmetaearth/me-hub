@@ -13,7 +13,12 @@ func (k Keeper) SetTreasuryReceivers(ctx sdk.Context, receivers types.RegionTrea
 	if err != nil {
 		return errorsmod.Wrap(sdkerrors.ErrInvalidRequest, err.Error())
 	}
-	k.mustSet(ctx, types.TreasuryReceiversKey(record.RegionId), &record)
+	key := types.TreasuryReceiversKey(record.RegionId)
+	if len(record.Addresses) == 0 {
+		ctx.KVStore(k.storeKey).Delete(key)
+		return nil
+	}
+	k.mustSet(ctx, key, &record)
 	return nil
 }
 
