@@ -75,6 +75,7 @@ var (
 	// Upgrades contains the upgrade handlers for the application
 	Upgrades = []upgrades.Upgrade{
 		v3.Upgrade,
+		upgrades.TimeUpgradeScheduler,
 	}
 )
 

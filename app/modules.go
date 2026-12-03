@@ -88,6 +88,8 @@ import (
 	"github.com/openmetaearth/me-hub/x/wnft"
 	"github.com/openmetaearth/me-hub/x/wstaking"
 	wstakingtypes "github.com/openmetaearth/me-hub/x/wstaking/types"
+	"github.com/openmetaearth/me-hub/x/wupgrade"
+	wupgradetypes "github.com/openmetaearth/me-hub/x/wupgrade/types"
 )
 
 // ModuleBasics provides module codec and CLI registration before an App
@@ -99,7 +101,7 @@ var ModuleBasics = module.NewBasicManager(
 	wmint.AppModuleBasic{}, wdistr.AppModuleBasic{},
 	wgov.NewAppModuleBasic(nil), params.AppModuleBasic{}, crisis.AppModuleBasic{},
 	slashing.AppModuleBasic{}, feegrantmodule.AppModuleBasic{}, ibc.AppModuleBasic{},
-	ibctm.AppModuleBasic{}, upgrade.AppModuleBasic{}, evidence.AppModuleBasic{},
+	ibctm.AppModuleBasic{}, upgrade.AppModuleBasic{}, wupgrade.AppModuleBasic{}, evidence.AppModuleBasic{},
 	ibctransfer.AppModuleBasic{}, vesting.AppModuleBasic{}, rollappmodule.AppModuleBasic{},
 	sequencermodule.AppModuleBasic{}, denommetadatamodule.AppModuleBasic{},
 	packetforwardmiddleware.AppModuleBasic{}, delayedackmodule.AppModuleBasic{},
@@ -133,6 +135,7 @@ func (app *App) SetupModules(
 		wdistr.NewAppModule(appCodec, *app.DistrKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.GetSubspace(distrtypes.ModuleName)),
 		wstaking.NewAppModule(appCodec, app.StakingKeeper, app.TransferKeeper, app.AccountKeeper, app.BankKeeper, app.GetSubspace(stakingtypes.ModuleName)),
 		upgrade.NewAppModule(app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
+		wupgrade.NewAppModule(app.TimeUpgradeKeeper),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		ibc.NewAppModule(app.IBCKeeper),
 		// Register 07-tendermint ClientState/ConsensusState with the interface registry (ibc-go v7+).
@@ -206,6 +209,7 @@ var MaccPerms = map[string][]string{
 
 var PreBlockers = []string{
 	upgradetypes.ModuleName,
+	wupgradetypes.ModuleName, // detect an early binary while the height is not resolved yet
 }
 
 var BeginBlockers = []string{
@@ -286,6 +290,7 @@ var EndBlockers = []string{
 	regiongovtypes.ModuleName,
 	bsctypes.ModuleName,
 	trontypes.ModuleName,
+	wupgradetypes.ModuleName, // resolve after governance and other height-plan producers
 }
 
 var InitGenesis = []string{
@@ -326,6 +331,7 @@ var InitGenesis = []string{
 	regiongovtypes.ModuleName,
 	bsctypes.ModuleName,
 	trontypes.ModuleName,
+	wupgradetypes.ModuleName,
 }
 
 func GenTxMessageValidator(msgs []sdk.Msg) error {

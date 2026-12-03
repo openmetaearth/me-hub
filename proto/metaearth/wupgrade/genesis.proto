@@ -1,0 +1,10 @@
+syntax = "proto3";
+package metaearth.wupgrade;
+
+import "metaearth/wupgrade/tx.proto";
+
+option go_package = "github.com/openmetaearth/me-hub/x/wupgrade/types";
+
+message GenesisState {
+  TimeUpgradePlan pending = 1;
+}

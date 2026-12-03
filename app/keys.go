@@ -36,6 +36,7 @@ import (
 	rollappmoduletypes "github.com/openmetaearth/me-hub/x/rollapp/types"
 	sequencermoduletypes "github.com/openmetaearth/me-hub/x/sequencer/types"
 	trontypes "github.com/openmetaearth/me-hub/x/tron/types"
+	wupgradetypes "github.com/openmetaearth/me-hub/x/wupgrade/types"
 )
 
 // GenerateKeys generates new keys (KV Store, Transient store, and memory store).
@@ -105,6 +106,7 @@ var KVStoreKeys = storetypes.NewKVStoreKeys(
 	paramstypes.StoreKey,
 	ibcexported.StoreKey,
 	upgradetypes.StoreKey,
+	wupgradetypes.ModuleName,
 	feegrant.StoreKey,
 	evidencetypes.StoreKey,
 	ibctransfertypes.StoreKey,

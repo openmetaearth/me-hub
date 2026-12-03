@@ -278,6 +278,13 @@ proto-gen:
 	@$(protoCosmosImage) sh ./scripts/protocgen.sh
 	@$(MAKE) proto-gen-api
 
+# Generate only the time-upgrade bindings; avoid reformatting unrelated schemas.
+.PHONY: proto-gen-wupgrade
+proto-gen-wupgrade:
+	@$(protoCosmosImage) sh -ec 'tmp=$$(mktemp -d); mkdir "$$tmp/out"; cd proto; \
+		buf generate --template buf.gen.gogo.yaml --path metaearth/wupgrade -o "$$tmp/out"; \
+		cp "$$tmp/github.com/openmetaearth/me-hub/x/wupgrade/types/"*.go ../x/wupgrade/types/'
+
 # Standard protobuf API types coexist with the gogo keeper/message types.
 proto-gen-api:
 	@echo "Generating regiongov standard Protobuf API"
