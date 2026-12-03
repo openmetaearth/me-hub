@@ -5,10 +5,14 @@ umask 077
 
 usage() {
   cat <<'EOF'
-Usage: bash setup_4validator_v3.sh [all|init|start]
+Usage: bash setup_4validator_v3.sh [all|init|start|check]
   all   Create a new network, start it and register four validators (default).
-  init  Generate four node homes, validate genesis and write compose.yaml only.
-  start Start a previously initialized network and finish validator registration.
+  init  Generate four node homes, validate genesis and write docker-compose.yml.
+  start Run Compose up -d on an initialized network and finish any missing registrations.
+  check Check a running network for all four consensus signers (no restart or tx).
+
+Requires Compose v2 or newer (prefers docker-compose, falls back to docker compose).
+SIGNATURE_TIMEOUT defaults to 120 seconds. Both start and check accept old compose.yaml setups.
 
 For init/all set MED_IMAGE to a locally available ME Hub v3 image containing med.
 WORK_DIR defaults to ./regiongov-v3 and must not exist for initialization.
@@ -18,13 +22,21 @@ EOF
 }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 mode=${1:-all}
-case "$mode" in -h|--help) usage; exit 0 ;; init|start|all) ;; *) usage >&2; exit 2 ;; esac
+case "$mode" in -h|--help) usage; exit 0 ;; init|start|check|all) ;; *) usage >&2; exit 2 ;; esac
 (( $# <= 1 )) || die 'expected at most one command'
 for tool in docker jq curl; do command -v "$tool" >/dev/null || die "$tool is required"; done
-docker compose version >/dev/null
+if version=$(docker-compose version --short 2>/dev/null) && [[ $version =~ ^v?([0-9]+)\. && ${BASH_REMATCH[1]} -ge 2 ]]; then
+  compose_cli=(docker-compose)
+elif docker compose version >/dev/null 2>&1; then
+  compose_cli=(docker compose)
+else
+  die 'Compose v2 or newer is required (docker-compose or docker compose)'
+fi
+signature_timeout=${SIGNATURE_TIMEOUT:-120}
+[[ $signature_timeout =~ ^[1-9][0-9]{0,7}$ ]] || die 'SIGNATURE_TIMEOUT must be a positive number of seconds'
 
 work=${WORK_DIR:-./regiongov-v3}
-if [[ $mode != start ]]; then
+if [[ $mode == init || $mode == all ]]; then
   : "${MED_IMAGE:?set MED_IMAGE to a local v3 med image (tag or digest)}"
   image_id=$(docker image inspect --format '{{.Id}}' "$MED_IMAGE") || die 'load or pull the intended v3 image first'
   if [[ -n ${TEST_MNEMONIC_FILE:-} ]]; then
@@ -36,7 +48,14 @@ fi
 cd -- "$work" || die "no such network directory: $work"
 # Unique Compose project per directory; never stop/remove another project's network.
 project="regiongov-v3-$(pwd -P | cksum | cut -d' ' -f1)"
-compose() { docker compose -p "$project" -f compose.yaml "$@"; }
+compose_file=docker-compose.yml
+if [[ $mode == start || $mode == check ]]; then
+  # Keep the same manifest, mounts and project name on networks created by the old script.
+  if [[ -f compose.yaml ]]; then compose_file=compose.yaml; fi
+  [[ -s $compose_file ]] || die "no Compose manifest in $PWD; use the original WORK_DIR"
+fi
+compose() { "${compose_cli[@]}" -p "$project" -f "$compose_file" "$@"; }
+printf 'Compose: %s -p %s -f %q\n' "${compose_cli[*]}" "$project" "$PWD/$compose_file"
 node_home=/chain
 homes=nodes/hub-nodes
 genesis=$homes/node1/config/genesis.json
@@ -54,7 +73,7 @@ write_compose() {
   for port in "$rpc" "$grpc" "$api" "$evm"; do
     [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || die "invalid port: $port"
   done
-  cat > compose.yaml <<EOF
+  cat > "$compose_file" <<EOF
 name: $project
 x-hub: &hub
   # Pin the inspected local image, including for later 'start' after a tag moves.
@@ -70,14 +89,14 @@ services:
 EOF
   for i in 1 2 3 4; do
     mkdir -p "$homes/node$i"
-    cat >> compose.yaml <<EOF
+    cat >> "$compose_file" <<EOF
   node$i:
     <<: *hub
     volumes: ["./$homes/node$i:$node_home"]
 EOF
     if (( i == 1 )); then
-      printf '    ports:\n' >> compose.yaml
-      printf '      - "127.0.0.1:%s"\n' "$rpc:26657" "$grpc:9090" "$api:1317" "$evm:8545" >> compose.yaml
+      printf '    ports:\n' >> "$compose_file"
+      printf '      - "127.0.0.1:%s"\n' "$rpc:26657" "$grpc:9090" "$api:1317" "$evm:8545" >> "$compose_file"
     fi
   done
   compose config --quiet
@@ -221,19 +240,71 @@ stake_tx() {
   die "timed out waiting for $hash; inspect the transaction before retrying"
 }
 
+# Read canonical commits (height < tip). A valid quorum need not contain every
+# validator in a single block. Count a node only if its expected consensus key
+# is active AND its consensus address signed a block with that exact four-key set.
+rpc_result() {
+  curl -fsS --max-time 3 "$rpc/$1" | jq -ce 'if .error then error(.error | tostring) else .result // error("missing RPC result") end'
+}
+check_signers() {
+  local keys tip height=0 commit vals sample seen='[]' deadline=$((SECONDS + signature_timeout)) last='waiting for a new block'
+  keys=$(jq -sce 'map(.key) | select(length == 4 and all(.[]; type == "string" and length > 0) and (unique | length == 4))' \
+    node{1,2,3,4}.pubkey.json) || die 'expected four distinct public consensus keys from init'
+  while (( SECONDS < deadline )); do
+    if tip=$(rpc_result status | jq -er '.sync_info.latest_block_height | tonumber | select(. > 0)'); then
+      # Start at the current tip so a halted chain cannot pass from historical signatures.
+      if (( height == 0 )); then height=$tip; fi
+      if (( height < tip )) && commit=$(rpc_result "commit?height=$height") && vals=$(rpc_result "validators?height=$height"); then
+        sample=$(jq -cne --argjson keys "$keys" --arg h "$height" --argjson c "$commit" --argjson v "$vals" '
+          $c.signed_header.commit as $block |
+          select($c.canonical == true and ($block.height|tostring) == $h and ($v.block_height|tostring) == $h) |
+          [$block.signatures[] | select((.block_id_flag|tonumber) == 2 and (.signature|length) > 0) | .validator_address] as $signed |
+          [$keys | to_entries[] | . as $node |
+            ([$v.validators[] | select(.pub_key.value == $node.value and (.voting_power|tonumber) > 0)] | first) as $val |
+            {node:("node" + ($node.key+1|tostring)), active:($val != null), signed:($val != null and ($signed|index($val.address)) != null)}] as $nodes |
+          {total:$v.total, active:[$nodes[]|select(.active)|.node], signed:[$nodes[]|select(.signed)|.node]}'
+        ) || die "invalid commit/validator set from RPC at height $height"
+        if jq -e '(.total|tonumber) == 4 and (.active|length) == 4' <<< "$sample" >/dev/null; then
+          seen=$(jq -c --argjson seen "$seen" '($seen + .signed) | unique' <<< "$sample")
+        else
+          seen='[]'
+        fi
+        last="height=$height $sample seen=$seen"
+        if [[ $(jq 'length' <<< "$seen") == 4 ]]; then
+          printf 'Four v3 validators ready: %s (RPC %s; observed node1..node4 precommits through height %s)\n' "$chain" "$rpc" "$height"
+          return 0
+        fi
+        height=$((height + 1)); continue
+      fi
+    fi
+    sleep 1
+  done
+  printf 'Consensus check: %s; next height=%s, latest=%s\n' "$last" "$height" "${tip:-unknown}" >&2
+  compose ps >&2 || true
+  local i
+  for i in 1 2 3 4; do
+    printf 'node%s: ' "$i" >&2
+    compose exec -T "node$i" med status --home "$node_home" --node tcp://127.0.0.1:26657 -o json |
+      jq -c '{height:(.sync_info // .SyncInfo).latest_block_height, catching_up:(.sync_info // .SyncInfo).catching_up,
+        validator:(.validator_info // .ValidatorInfo | {address,voting_power})}' >&2 || true
+  done
+  die "four active signers not confirmed in ${signature_timeout}s; inspect '${compose_cli[*]} -f $PWD/$compose_file logs --tail=80' and $rpc/net_info"
+}
+
 start_network() {
   local chain rpc id i region operator account validators records pk actual deadline
-  [[ -s node1.id && -s $genesis && -s compose.yaml ]] || die 'incomplete setup: start requires a successful init'
+  [[ -s node1.id && -s $genesis ]] || die 'incomplete setup: use the original initialized network directory'
   chain=$(jq -er '.chain_id' "$genesis")
   id=$(<node1.id)
-  compose up -d
+  if [[ $mode != check ]]; then compose up -d; fi
   rpc="http://$(compose port node1 26657)"
   deadline=$((SECONDS + 120))
   until curl -fsS --max-time 3 "$rpc/status" 2>/dev/null | jq -e --arg chain "$chain" --arg id "$id" '
     .result | .node_info.network == $chain and .node_info.id == $id and (.sync_info.latest_block_height | tonumber) > 0' >/dev/null; do
-    (( SECONDS < deadline )) || die "no committed block from node1; inspect docker compose -f '$PWD/compose.yaml' logs"
+    (( SECONDS < deadline )) || die "no matching committed block from node1; inspect ${compose_cli[*]} -f '$PWD/$compose_file' logs"
     sleep 2
   done
+  if [[ $mode == check ]]; then check_signers; return; fi
   for i in 1 2 3 4; do
     region=${regions[i]}
     operator=$(compose exec -T node1 med keys show "val$i" -a --bech val --home "$node_home" --keyring-backend test)
@@ -253,19 +324,8 @@ start_network() {
     [[ $actual == "$operator" ]] || die "$region operator is $actual, expected $operator"
     printf '%s: %s (%s)\n' "node$i" "$region" "$operator"
   done
-  # Check Comet consensus, not just staking records: wait for all four actual node keys.
-  local expected height
-  expected=$(jq -sce 'map(.key) | unique | select(length == 4)' node{1,2,3,4}.pubkey.json)
-  deadline=$((SECONDS + 120))
-  until height=$(curl -fsS --max-time 3 "$rpc/commit" | jq -er '.result.signed_header.commit |
-    select([.signatures[] | select(.block_id_flag == 2)] | length == 4) | .height') &&
-    curl -fsS --max-time 3 "$rpc/validators?height=$height" | jq -e --argjson keys "$expected" '
-      [.result.validators[].pub_key.value] | sort == $keys' >/dev/null; do
-    (( SECONDS < deadline )) || die 'four validator signatures not observed; inspect Compose logs and peer connections'
-    sleep 2
-  done
-  printf 'Four v3 validators ready: %s (RPC %s)\n' "$chain" "$rpc"
+  check_signers
 }
 
-if [[ $mode != start ]]; then initialize; fi
+if [[ $mode == init || $mode == all ]]; then initialize; fi
 if [[ $mode != init ]]; then start_network; fi

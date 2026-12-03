@@ -15,6 +15,26 @@ For each subsequent time-based upgrade, distribute the new `med` binary with the
 
 Height-based proposals remain available. Use one if an IBC counterparty needs to coordinate the upgrade height and proofs in advance.
 
+## Rehearse on a private chain already running RC2
+
+Use [test_time_upgrade.sh](../../scripts/test_time_upgrade.sh) from the repository root with `bash`, `jq`, Python 3.7+ and a host `med` binary with `wupgrade` support. Set `NODE_HOME` to the validator home containing the test keyring and `NODE` to its RPC endpoint. The script does not manage containers. Replace the example name with the **next binary's actual handler name** and the time with a future instant comfortably beyond the voting period.
+
+```bash
+drill() { bash scripts/test_time_upgrade.sh "$@"; }
+NAME=vNEXT
+T='2030-06-01 16:30:00 +08:00'
+drill preview "$NAME" "$T"       # read-only: inspect target_time, not height
+drill propose "$NAME" "$T"       # broadcasts; note the proposal_id
+# Set ID to that proposal_id, then:
+drill vote "$ID" "$NAME" "$T" val1 val2 val3 val4
+drill pending "$NAME" "$T"       # after governance passes, before the trigger
+drill wait-halt "$NAME"           # checks this node's data/upgrade-info.json only
+# Switch all halted validators through their original supervisor; retain node data.
+drill verify "$NAME" "$T"        # after the new binary commits past the applied height
+```
+
+`verify` uses the retained block headers and the `time_upgrade_resolved` event to check the time crossing and the actual applied height. For a test without a node or keys, run `bash scripts/tests/time_upgrade_mock.sh`.
+
 ## Submit a proposal
 
 Save the template below as `proposal.json`. Replace the upgrade name, target UTC time, and deposit (amount and denomination). For `authority`, use the address returned by `GET /cosmos/upgrade/v1beta1/authority`, **not** the proposer's address. The target time must still be in the future **when governance executes the proposal**, not just when it is submitted.
