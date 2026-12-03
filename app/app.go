@@ -54,6 +54,7 @@ import (
 	appparams "github.com/openmetaearth/me-hub/app/params"
 	"github.com/openmetaearth/me-hub/app/upgrades" //nolint:revive
 	"github.com/openmetaearth/me-hub/app/upgrades/v3"
+	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
 	"github.com/openmetaearth/me-hub/docs"
 	metypes "github.com/openmetaearth/me-hub/types"
 	gravitykeeper "github.com/openmetaearth/me-hub/x/gravity/keeper"
@@ -76,6 +77,7 @@ var (
 	Upgrades = []upgrades.Upgrade{
 		v3.Upgrade,
 		upgrades.TimeUpgradeScheduler,
+		v3rc2.Upgrade,
 	}
 )
 
@@ -453,12 +455,12 @@ func (app *App) setupUpgradeHandler(upgrade upgrades.Upgrade) {
 		panic(fmt.Errorf("failed to read upgrade info from disk: %w", err))
 	}
 
-	switch upgradeInfo.Name {
-	}
-
 	if upgradeInfo.Name == upgrade.Name && !app.UpgradeKeeper.IsSkipHeight(upgradeInfo.Height) {
-		// configure store loader with the store upgrades
-		app.SetStoreLoader(upgradetypes.UpgradeStoreLoader(upgradeInfo.Height, &upgrade.StoreUpgrades))
+		loader := upgradetypes.UpgradeStoreLoader(upgradeInfo.Height, &upgrade.StoreUpgrades)
+		if upgrade.NewStoreLoader != nil {
+			loader = upgrade.NewStoreLoader(upgradeInfo.Height)
+		}
+		app.SetStoreLoader(loader)
 	}
 }
 
