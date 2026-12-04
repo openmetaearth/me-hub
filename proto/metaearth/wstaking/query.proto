@@ -101,6 +101,11 @@ service Query {
   rpc RegionWithdrawer(QueryRegionWithdrawerRequest) returns (QueryRegionWithdrawerResponse) {
     option (google.api.http).get = "/metaearth/wstaking/region_withdrawer/{region_id}";
   }
+
+  // Queries FixedDeposit for prompt.
+  rpc FixedDepositForSctPrompt(QueryGetFixedDepositRequest) returns (QueryGetFixedDepositResponse) {
+    option (google.api.http).get = "/metaearth/wstaking/fixed_deposit_for_sct_prompt/{id}";
+  }
 }
 
 message QueryRegionRequest {

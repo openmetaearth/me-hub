@@ -334,3 +334,24 @@ func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWit
 		Rate:      fixedDeposit.Rate,
 	}, nil
 }
+
+func (k MsgServer) DoFixedDepositForSctPrompt(goCtx context.Context, msg *types.MsgDoFixedDepositForSctPrompt) (*types.MsgDoFixedDepositResponse, error) {
+	resp, err := k.DoFixedDeposit(goCtx, &types.MsgDoFixedDeposit{
+		Account:   msg.Account,
+		Principal: msg.Principal,
+		Term:      msg.Term,
+	})
+	if err != nil {
+		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "do fixed deposit for sct prompt error (%s)", err.Error())
+	}
+	//storage
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	k.SetFixedDepositSctPromptIndex(ctx, resp.Id)
+	//
+	ctx.EventManager().EmitEvent(sdk.NewEvent(types.EventTypeDoFixedDepositForSctPrompt,
+		sdk.NewAttribute(types.AttributeKeyId, fmt.Sprintf("%d", resp.Id)),
+		sdk.NewAttribute(types.AttributeKeyBlockHeight, fmt.Sprintf("%d", ctx.BlockHeight())),
+		sdk.NewAttribute(types.AttributeKeyAccount, msg.Account),
+	))
+	return resp, nil
+}

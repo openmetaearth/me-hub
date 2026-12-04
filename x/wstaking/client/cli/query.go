@@ -39,6 +39,7 @@ func GetQueryCmd() *cobra.Command {
 	stakingQueryCmd.AddCommand(
 		CmdListFixedDeposit(),
 		CmdShowFixedDeposit(),
+		CmdShowFixedDepositSctPrompt(),
 		CmdFixedDepositByRegion(),
 		CmdFixedDepositByAcct(),
 		CmdListFixedDepositCfg(),
