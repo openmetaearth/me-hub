@@ -1,0 +1,45 @@
+syntax = "proto3";
+package metaearth.wupgrade;
+
+import "cosmos/msg/v1/msg.proto";
+import "gogoproto/gogo.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/openmetaearth/me-hub/x/wupgrade/types";
+
+// Schedule or cancel a time-based software upgrade through governance.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc ScheduleTimeUpgrade(MsgScheduleTimeUpgrade) returns (MsgScheduleTimeUpgradeResponse);
+  rpc CancelTimeUpgrade(MsgCancelTimeUpgrade) returns (MsgCancelTimeUpgradeResponse);
+}
+
+message TimeUpgradePlan {
+  string name = 1;
+  google.protobuf.Timestamp target_time = 2 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
+  string info = 3;
+}
+
+message MsgScheduleTimeUpgrade {
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1;
+  TimeUpgradePlan plan = 2 [(gogoproto.nullable) = false];
+}
+
+message MsgScheduleTimeUpgradeResponse {}
+
+message MsgCancelTimeUpgrade {
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1;
+  // Require the expected name so stale proposals cannot cancel a different
+  // plan.
+  string name = 2;
+}
+
+message MsgCancelTimeUpgradeResponse {}

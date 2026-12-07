@@ -51,6 +51,7 @@ import (
 	"github.com/openmetaearth/me-hub/x/wmint"
 	"github.com/openmetaearth/me-hub/x/wnft"
 	"github.com/openmetaearth/me-hub/x/wstaking"
+	"github.com/openmetaearth/me-hub/x/wupgrade"
 )
 
 // ModuleBasics defines the module BasicManager is in charge of setting up basic,
@@ -84,6 +85,7 @@ var ModuleBasics = module.NewBasicManager(
 	ibc.AppModuleBasic{},
 	ibctm.AppModuleBasic{},
 	upgrade.AppModuleBasic{},
+	wupgrade.AppModuleBasic{},
 	evidence.AppModuleBasic{},
 	transfer.AppModuleBasic{},
 	vesting.AppModuleBasic{},
