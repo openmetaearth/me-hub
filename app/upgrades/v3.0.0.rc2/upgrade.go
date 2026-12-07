@@ -21,6 +21,13 @@ var Upgrade = upgrades.Upgrade{
 	NewStoreLoader: rc2StoreLoader,
 }
 
+// LegacyTimeUpgrade keeps existing plans valid; new upgrades should use UpgradeName.
+var LegacyTimeUpgrade = upgrades.Upgrade{
+	Name:           "enable-time-upgrades",
+	CreateHandler:  CreateUpgradeHandler,
+	NewStoreLoader: rc2StoreLoader,
+}
+
 // CreateUpgradeHandler initializes wupgrade only if it is absent from the on-chain version map.
 func CreateUpgradeHandler(mm *module.Manager, cfg module.Configurator, _ *upgrades.UpgradeKeepers) upgradetypes.UpgradeHandler {
 	return func(ctx context.Context, _ upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {

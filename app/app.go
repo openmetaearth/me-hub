@@ -55,7 +55,6 @@ import (
 	"github.com/openmetaearth/me-hub/app/upgrades" //nolint:revive
 	"github.com/openmetaearth/me-hub/app/upgrades/v3"
 	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
-	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	"github.com/openmetaearth/me-hub/docs"
 	metypes "github.com/openmetaearth/me-hub/types"
 	gravitykeeper "github.com/openmetaearth/me-hub/x/gravity/keeper"
@@ -77,9 +76,8 @@ var (
 	// Upgrades contains the upgrade handlers for the application
 	Upgrades = []upgrades.Upgrade{
 		v3.Upgrade,
-		upgrades.TimeUpgradeScheduler,
 		v3rc2.Upgrade,
-		v3rc3.Upgrade,
+		v3rc2.LegacyTimeUpgrade,
 	}
 )
 

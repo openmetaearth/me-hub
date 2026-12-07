@@ -23,11 +23,17 @@ import (
 
 func TestV3RC2Upgrade(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
+		planName  string
+		state     string
 		withStore bool
-	}{{"RC1", false}, {"scheduler already enabled", true}} {
-		t.Run(tc.name, func(t *testing.T) {
-			const name = "v3.0.0.rc2"
+	}{
+		{"v3.0.0.rc2", "RC1", false},
+		{"v3.0.0.rc2", "scheduler already enabled", true},
+		{"enable-time-upgrades", "RC1", false},
+		{"enable-time-upgrades", "scheduler already enabled", true},
+	} {
+		t.Run(tc.planName+"/"+tc.state, func(t *testing.T) {
+			name := tc.planName
 			const height int64 = 3
 			db, home, logger := dbm.NewMemDB(), t.TempDir(), log.NewNopLogger()
 			key := app.KVStoreKeys[wupgradetypes.ModuleName]
