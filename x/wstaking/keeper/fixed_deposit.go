@@ -186,8 +186,5 @@ func (k Keeper) SetFixedDepositSctPromptIndex(ctx sdk.Context, fixDepositId uint
 func (k Keeper) GetFixedDepositSctPromptIndex(ctx sdk.Context, fixDepositId uint64) bool {
 	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.FixedDepositSctPromptKey))
 	b := store.Get(GetFixedDepositIDBytes(fixDepositId))
-	if b == nil {
-		return false
-	}
-	return true
+	return b != nil
 }
