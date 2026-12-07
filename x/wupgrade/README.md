@@ -6,8 +6,8 @@ The trigger uses the block timestamp, not the node's local clock. If the chain s
 
 ## Enable time-based upgrades
 
-- **Upgrading from v3 RC1 to RC2:** Submit a standard height-based software upgrade with the exact plan name `v3.0.0.rc2`. RC1 cannot schedule its own replacement by time. At the chosen height, switch to the RC2 binary (Cosmovisor: `cosmovisor/upgrades/v3.0.0.rc2/bin/med`). RC2 adds the `wupgrade` store and initializes the module; no separate `enable-time-upgrades` proposal is needed. Do not start RC2 against the old database before the upgrade height.
-- **Chains that already have `wupgrade`:** The earlier `enable-time-upgrades` handler remains registered for compatibility. If the store already exists (including from genesis), the `v3.0.0.rc2` upgrade preserves it rather than adding it again.
+- **Upgrading from v3 RC1 to RC2:** Submit a standard height-based software upgrade with the exact plan name `v3.0.0.rc2`. RC1 cannot schedule its own replacement by time. At the chosen height, switch to the RC2 binary (Cosmovisor: `cosmovisor/upgrades/v3.0.0.rc2/bin/med`). The RC2 upgrade adds the `wupgrade` store and initializes the module; `enable-time-upgrades` is not a registered plan. Do not start RC2 against the old database before the upgrade height.
+- **Chains that already have `wupgrade`:** If the store already exists (including from genesis), the `v3.0.0.rc2` upgrade preserves it rather than adding it again.
 - **Existing v2 chain:** First complete the v2-to-v3 upgrade with the original v3 release. Then follow the steps for an existing v3 chain.
 - **New chain:** If the module is included at genesis, no activation upgrade is needed.
 

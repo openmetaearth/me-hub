@@ -78,7 +78,6 @@ var (
 	Upgrades = []upgrades.Upgrade{
 		v3.Upgrade,
 		v3rc2.Upgrade,
-		v3rc2.LegacyTimeUpgrade,
 		v3rc3.Upgrade,
 	}
 )

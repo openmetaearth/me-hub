@@ -23,17 +23,11 @@ import (
 
 func TestV3RC2Upgrade(t *testing.T) {
 	for _, tc := range []struct {
-		planName  string
-		state     string
+		name      string
 		withStore bool
-	}{
-		{"v3.0.0.rc2", "RC1", false},
-		{"v3.0.0.rc2", "scheduler already enabled", true},
-		{"enable-time-upgrades", "RC1", false},
-		{"enable-time-upgrades", "scheduler already enabled", true},
-	} {
-		t.Run(tc.planName+"/"+tc.state, func(t *testing.T) {
-			name := tc.planName
+	}{{"RC1", false}, {"scheduler already enabled", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			const name = "v3.0.0.rc2"
 			const height int64 = 3
 			db, home, logger := dbm.NewMemDB(), t.TempDir(), log.NewNopLogger()
 			key := app.KVStoreKeys[wupgradetypes.ModuleName]
@@ -69,7 +63,7 @@ func TestV3RC2Upgrade(t *testing.T) {
 
 			rc2 := open()
 			require.True(t, rc2.UpgradeKeeper.HasHandler(name))
-			require.True(t, rc2.UpgradeKeeper.HasHandler("enable-time-upgrades"))
+			require.False(t, rc2.UpgradeKeeper.HasHandler("enable-time-upgrades"))
 			require.NoError(t, rc2.LoadLatestVersion())
 			ctx = rc2.NewUncachedContext(false, cmtproto.Header{Height: height}).WithHeaderInfo(header.Info{Height: height})
 			_, err := rc2.PreBlocker(ctx, nil)

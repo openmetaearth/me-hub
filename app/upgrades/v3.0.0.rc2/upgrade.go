@@ -18,14 +18,7 @@ const UpgradeName = "v3.0.0.rc2"
 var Upgrade = upgrades.Upgrade{
 	Name:           UpgradeName,
 	CreateHandler:  CreateUpgradeHandler,
-	NewStoreLoader: rc2StoreLoader,
-}
-
-// LegacyTimeUpgrade keeps existing plans valid; new upgrades should use UpgradeName.
-var LegacyTimeUpgrade = upgrades.Upgrade{
-	Name:           "enable-time-upgrades",
-	CreateHandler:  CreateUpgradeHandler,
-	NewStoreLoader: rc2StoreLoader,
+	NewStoreLoader: timeUpgradeStoreLoader,
 }
 
 // CreateUpgradeHandler initializes wupgrade only if it is absent from the on-chain version map.
@@ -35,7 +28,8 @@ func CreateUpgradeHandler(mm *module.Manager, cfg module.Configurator, _ *upgrad
 	}
 }
 
-func rc2StoreLoader(height int64) baseapp.StoreLoader {
+// timeUpgradeStoreLoader adds the wupgrade store before the RC2 migrations, if needed.
+func timeUpgradeStoreLoader(height int64) baseapp.StoreLoader {
 	return func(ms storetypes.CommitMultiStore) error {
 		last := ms.LastCommitID().Version
 		if last+1 != height {

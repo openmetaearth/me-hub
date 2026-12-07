@@ -83,7 +83,7 @@ PY
 if [[ $cmd != status ]]; then
   name=$1; shift
   [[ $name =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$ ]] || die 'invalid upgrade name'
-  case "$name" in v3.0.0|v3.0.0.rc2|enable-time-upgrades) die "$name is already a handler in RC2; use the next binary's new handler name" ;; esac
+  case "$name" in v3.0.0|v3.0.0.rc2) die "$name is already a handler in RC2; use the next binary's new handler name" ;; esac
   if [[ $cmd != wait-halt ]]; then raw=$1; shift; utc=$(time_check utc "$raw"); fi
 fi
 
