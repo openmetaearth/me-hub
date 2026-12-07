@@ -21,6 +21,7 @@ import (
 	"github.com/openmetaearth/me-hub/app/ante"
 	"github.com/openmetaearth/me-hub/app/ante/mock"
 	"github.com/openmetaearth/me-hub/app/params"
+	wstakingtypes "github.com/openmetaearth/me-hub/x/wstaking/types"
 )
 
 func NewAccount() *authtypes.BaseAccount {
@@ -65,6 +66,24 @@ func TestCheckFunds(t *testing.T) {
 		expectError  bool
 		expectAmount int64
 	}{
+		{
+			name:         "NFT fixed deposit with sufficient funds",
+			feePayer:     feePayer.Address,
+			fees:         sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 100)),
+			balances:     map[string]sdk.Coins{feePayer.Address: sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 250))},
+			messages:     []sdk.Msg{&wstakingtypes.MsgDoFixedDepositNft{Account: feePayer.Address, Principal: sdk.NewInt64Coin(params.BaseDenom, 150)}},
+			expectError:  false,
+			expectAmount: 250,
+		},
+		{
+			name:         "NFT fixed deposit with insufficient funds",
+			feePayer:     feePayer.Address,
+			fees:         sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 100)),
+			balances:     map[string]sdk.Coins{feePayer.Address: sdk.NewCoins(sdk.NewInt64Coin(params.BaseDenom, 200))},
+			messages:     []sdk.Msg{&wstakingtypes.MsgDoFixedDepositNft{Account: feePayer.Address, Principal: sdk.NewInt64Coin(params.BaseDenom, 150)}},
+			expectError:  true,
+			expectAmount: 250,
+		},
 		{
 			name:     "MsgSend with sufficient funds",
 			feePayer: feePayer.Address,

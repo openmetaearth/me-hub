@@ -35,6 +35,8 @@ var (
 	ErrSetFixedDepositConfigStatus     = errorsmod.Register(ModuleName, 1127, "set fixed deposit config status error")
 	ErrFixedDepositConfigInactive      = errorsmod.Register(ModuleName, 1128, "fixed deposit config status inactive")
 	ErrFixedDepositConfigRateInvalid   = errorsmod.Register(ModuleName, 1129, "fixed deposit config rate invalid, rate range:[0.0001, 10000]")
+	ErrInvalidFixedDepositNft          = errorsmod.Register(ModuleName, 1130, "invalid fixed deposit NFT association")
+	ErrBindFixedDepositNft             = errorsmod.Register(ModuleName, 1131, "bind fixed deposit NFT error")
 
 	ErrVaultAccountExists    = errorsmod.Register(ModuleName, 1140, "region vault account exists")
 	ErrSendCoinToRegionAdmin = errorsmod.Register(ModuleName, 1141, "send coins to region admin error")

@@ -21,6 +21,10 @@ func (k Keeper) InitGenesis(ctx sdk.Context, data *nft.GenesisState) {
 		}
 	}
 
+	if err := k.SetFixedDepositCertificateClass(ctx); err != nil {
+		panic(err)
+	}
+
 	for _, entry := range data.Entries {
 		if entry == nil {
 			continue

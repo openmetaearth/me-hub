@@ -7,6 +7,7 @@
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { PageRequest, PageResponse } from "../../cosmos/base/query/v1beta1/pagination";
+import { RegionTreasuryReceivers } from "./genesis";
 import { Params } from "./params";
 import {
   Elector,
@@ -92,6 +93,16 @@ export interface QueryEquityRequest {
 /** QueryEquityResponse is the response for Equity. */
 export interface QueryEquityResponse {
   equity: RegionEquity | undefined;
+}
+
+/** QueryTreasuryReceiversRequest is the request for TreasuryReceivers. */
+export interface QueryTreasuryReceiversRequest {
+  regionId: string;
+}
+
+/** QueryTreasuryReceiversResponse contains an empty address list if not configured. */
+export interface QueryTreasuryReceiversResponse {
+  treasuryReceivers: RegionTreasuryReceivers | undefined;
 }
 
 /** QueryRegionFreezeRequest is the request for RegionFreeze. */
@@ -1047,6 +1058,158 @@ export const QueryEquityResponse: MessageFns<QueryEquityResponse> = {
   },
 };
 
+function createBaseQueryTreasuryReceiversRequest(): QueryTreasuryReceiversRequest {
+  return { regionId: "" };
+}
+
+export const QueryTreasuryReceiversRequest: MessageFns<QueryTreasuryReceiversRequest> = {
+  encode(message: QueryTreasuryReceiversRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.regionId !== "") {
+      writer.uint32(10).string(message.regionId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryTreasuryReceiversRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseQueryTreasuryReceiversRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.regionId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): QueryTreasuryReceiversRequest {
+    return {
+      regionId: isSet(object.regionId)
+        ? globalThis.String(object.regionId)
+        : isSet(object.region_id)
+        ? globalThis.String(object.region_id)
+        : "",
+    };
+  },
+
+  toJSON(message: QueryTreasuryReceiversRequest): unknown {
+    const obj: any = {};
+    if (message.regionId !== "") {
+      obj.regionId = message.regionId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryTreasuryReceiversRequest>, I>>(base?: I): QueryTreasuryReceiversRequest {
+    return QueryTreasuryReceiversRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryTreasuryReceiversRequest>, I>>(
+    object: I,
+  ): QueryTreasuryReceiversRequest {
+    const message = createBaseQueryTreasuryReceiversRequest();
+    message.regionId = object.regionId ?? "";
+    return message;
+  },
+};
+
+function createBaseQueryTreasuryReceiversResponse(): QueryTreasuryReceiversResponse {
+  return { treasuryReceivers: undefined };
+}
+
+export const QueryTreasuryReceiversResponse: MessageFns<QueryTreasuryReceiversResponse> = {
+  encode(message: QueryTreasuryReceiversResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.treasuryReceivers !== undefined) {
+      RegionTreasuryReceivers.encode(message.treasuryReceivers, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryTreasuryReceiversResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseQueryTreasuryReceiversResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.treasuryReceivers = RegionTreasuryReceivers.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): QueryTreasuryReceiversResponse {
+    return {
+      treasuryReceivers: isSet(object.treasuryReceivers)
+        ? RegionTreasuryReceivers.fromJSON(object.treasuryReceivers)
+        : isSet(object.treasury_receivers)
+        ? RegionTreasuryReceivers.fromJSON(object.treasury_receivers)
+        : undefined,
+    };
+  },
+
+  toJSON(message: QueryTreasuryReceiversResponse): unknown {
+    const obj: any = {};
+    if (message.treasuryReceivers !== undefined) {
+      obj.treasuryReceivers = RegionTreasuryReceivers.toJSON(message.treasuryReceivers);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryTreasuryReceiversResponse>, I>>(base?: I): QueryTreasuryReceiversResponse {
+    return QueryTreasuryReceiversResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryTreasuryReceiversResponse>, I>>(
+    object: I,
+  ): QueryTreasuryReceiversResponse {
+    const message = createBaseQueryTreasuryReceiversResponse();
+    message.treasuryReceivers = (object.treasuryReceivers !== undefined && object.treasuryReceivers !== null)
+      ? RegionTreasuryReceivers.fromPartial(object.treasuryReceivers)
+      : undefined;
+    return message;
+  },
+};
+
 function createBaseQueryRegionFreezeRequest(): QueryRegionFreezeRequest {
   return { regionId: "" };
 }
@@ -1657,6 +1820,8 @@ export interface Query {
   Electors(request: QueryElectorsRequest): Promise<QueryElectorsResponse>;
   /** Equity queries the public equity addresses of one region. */
   Equity(request: QueryEquityRequest): Promise<QueryEquityResponse>;
+  /** TreasuryReceivers returns a region's DAO-configured treasury receiver addresses. */
+  TreasuryReceivers(request: QueryTreasuryReceiversRequest): Promise<QueryTreasuryReceiversResponse>;
   /** RegionFreeze queries whether a region is frozen. */
   RegionFreeze(request: QueryRegionFreezeRequest): Promise<QueryRegionFreezeResponse>;
   /** EquityFreezes queries frozen equity addresses of one region. */
@@ -1680,6 +1845,7 @@ export class QueryClientImpl implements Query {
     this.Votes = this.Votes.bind(this);
     this.Electors = this.Electors.bind(this);
     this.Equity = this.Equity.bind(this);
+    this.TreasuryReceivers = this.TreasuryReceivers.bind(this);
     this.RegionFreeze = this.RegionFreeze.bind(this);
     this.EquityFreezes = this.EquityFreezes.bind(this);
     this.PendingAction = this.PendingAction.bind(this);
@@ -1719,6 +1885,12 @@ export class QueryClientImpl implements Query {
     const data = QueryEquityRequest.encode(request).finish();
     const promise = this.rpc.request(this.service, "Equity", data);
     return promise.then((data) => QueryEquityResponse.decode(new BinaryReader(data)));
+  }
+
+  TreasuryReceivers(request: QueryTreasuryReceiversRequest): Promise<QueryTreasuryReceiversResponse> {
+    const data = QueryTreasuryReceiversRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "TreasuryReceivers", data);
+    return promise.then((data) => QueryTreasuryReceiversResponse.decode(new BinaryReader(data)));
   }
 
   RegionFreeze(request: QueryRegionFreezeRequest): Promise<QueryRegionFreezeResponse> {

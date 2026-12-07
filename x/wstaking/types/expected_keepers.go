@@ -51,6 +51,10 @@ type MintKeeper interface {
 type NFTKeeper interface {
 	SaveClass(ctx context.Context, class nft.Class) error
 	GetClass(ctx context.Context, classID string) (nft.Class, bool)
+	Mint(ctx context.Context, token nft.NFT, receiver sdk.AccAddress) error
+	GetNFT(ctx context.Context, classID, nftID string) (nft.NFT, bool)
+	GetOwner(ctx context.Context, classID, nftID string) sdk.AccAddress
+	Update(ctx context.Context, token nft.NFT) error
 }
 
 type KycKeeper interface {

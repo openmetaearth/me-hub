@@ -44,6 +44,8 @@ service Msg {
   rpc SetFixedDepositCfgStatus(MsgSetFixedDepositCfgStatus) returns (MsgSetFixedDepositCfgStatusResp);
   rpc SetFixedDepositCfgRate(MsgSetFixedDepositCfgRate) returns (MsgSetFixedDepositCfgRateResp);
   rpc DoFixedDeposit(MsgDoFixedDeposit) returns (MsgDoFixedDepositResponse);
+  rpc DoFixedDepositNft(MsgDoFixedDepositNft) returns (MsgDoFixedDepositNftResponse);
+  rpc BindFixedDepositNft(MsgBindFixedDepositNft) returns (MsgBindFixedDepositNftResponse);
   rpc WithdrawFixedDeposit(MsgWithdrawFixedDeposit) returns (MsgWithdrawFixedDepositResponse);
   rpc RemoveFixedDepositCfg(MsgRemoveFixedDepositCfg) returns (MsgRemoveFixedDepositCfgResp);
   rpc WithdrawFromGlobalDaoFeePool(MsgWithdrawFromGlobalDaoFeePool) returns (MsgWithdrawFromGlobalDaoFeePoolResp);
@@ -271,6 +273,40 @@ message MsgDoFixedDeposit {
 
 message MsgDoFixedDepositResponse {
   uint64 id = 1;
+}
+
+// FixedDepositNftInfo contains user-provided URI metadata; financial links are assigned by the chain.
+message FixedDepositNftInfo {
+  string uri = 1;
+  string uri_hash = 2;
+}
+
+message MsgDoFixedDepositNft {
+  option (cosmos.msg.v1.signer) = "account";
+  option (amino.name) = "cosmos-sdk/MsgDoFixedDepositNft";
+
+  string account = 1;
+  cosmos.base.v1beta1.Coin principal = 2 [(gogoproto.nullable) = false];
+  int64 term = 3;
+  FixedDepositNftInfo nft_info = 4;
+}
+
+message MsgDoFixedDepositNftResponse {
+  uint64 id = 1;
+  string token_id = 2;
+}
+
+message MsgBindFixedDepositNft {
+  option (cosmos.msg.v1.signer) = "account";
+  option (amino.name) = "cosmos-sdk/MsgBindFixedDepositNft";
+
+  string account = 1;
+  uint64 fixed_deposit_id = 2;
+  FixedDepositNftInfo nft_info = 3;
+}
+
+message MsgBindFixedDepositNftResponse {
+  string token_id = 1;
 }
 
 message MsgWithdrawFixedDeposit {

@@ -11,12 +11,59 @@ export const protobufPackage = "metaearth.wnft";
 
 export const protobufFileName = "metaearth/wnft/data.proto";
 
+/** FixedDepositNftStatus records whether the associated deposit has been redeemed. */
+export enum FixedDepositNftStatus {
+  UNSPECIFIED = 0,
+  UNREDEEMED = 1,
+  REDEEMED = 2,
+  UNRECOGNIZED = -1,
+}
+
+export function fixedDepositNftStatusFromJSON(object: any): FixedDepositNftStatus {
+  switch (object) {
+    case 0:
+    case "UNSPECIFIED":
+      return FixedDepositNftStatus.UNSPECIFIED;
+    case 1:
+    case "UNREDEEMED":
+      return FixedDepositNftStatus.UNREDEEMED;
+    case 2:
+    case "REDEEMED":
+      return FixedDepositNftStatus.REDEEMED;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return FixedDepositNftStatus.UNRECOGNIZED;
+  }
+}
+
+export function fixedDepositNftStatusToJSON(object: FixedDepositNftStatus): string {
+  switch (object) {
+    case FixedDepositNftStatus.UNSPECIFIED:
+      return "UNSPECIFIED";
+    case FixedDepositNftStatus.UNREDEEMED:
+      return "UNREDEEMED";
+    case FixedDepositNftStatus.REDEEMED:
+      return "REDEEMED";
+    case FixedDepositNftStatus.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
 export interface Extension {
   data: string;
 }
 
 export interface ClassMetadata {
   creator: string;
+}
+
+/** FixedDepositNftData contains immutable deposit links and the redemption state. */
+export interface FixedDepositNftData {
+  fixedDepositId: number;
+  settlementRegionId: string;
+  status: FixedDepositNftStatus;
 }
 
 function createBaseExtension(): Extension {
@@ -153,6 +200,115 @@ export const ClassMetadata: MessageFns<ClassMetadata> = {
   },
 };
 
+function createBaseFixedDepositNftData(): FixedDepositNftData {
+  return { fixedDepositId: 0, settlementRegionId: "", status: 0 };
+}
+
+export const FixedDepositNftData: MessageFns<FixedDepositNftData> = {
+  encode(message: FixedDepositNftData, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.fixedDepositId !== 0) {
+      writer.uint32(8).uint64(message.fixedDepositId);
+    }
+    if (message.settlementRegionId !== "") {
+      writer.uint32(18).string(message.settlementRegionId);
+    }
+    if (message.status !== 0) {
+      writer.uint32(24).int32(message.status);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FixedDepositNftData {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseFixedDepositNftData();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.fixedDepositId = longToNumber(reader.uint64());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.settlementRegionId = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.status = reader.int32() as any;
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): FixedDepositNftData {
+    return {
+      fixedDepositId: isSet(object.fixedDepositId)
+        ? globalThis.Number(object.fixedDepositId)
+        : isSet(object.fixed_deposit_id)
+        ? globalThis.Number(object.fixed_deposit_id)
+        : 0,
+      settlementRegionId: isSet(object.settlementRegionId)
+        ? globalThis.String(object.settlementRegionId)
+        : isSet(object.settlement_region_id)
+        ? globalThis.String(object.settlement_region_id)
+        : "",
+      status: isSet(object.status) ? fixedDepositNftStatusFromJSON(object.status) : 0,
+    };
+  },
+
+  toJSON(message: FixedDepositNftData): unknown {
+    const obj: any = {};
+    if (message.fixedDepositId !== 0) {
+      obj.fixedDepositId = Math.round(message.fixedDepositId);
+    }
+    if (message.settlementRegionId !== "") {
+      obj.settlementRegionId = message.settlementRegionId;
+    }
+    if (message.status !== 0) {
+      obj.status = fixedDepositNftStatusToJSON(message.status);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<FixedDepositNftData>, I>>(base?: I): FixedDepositNftData {
+    return FixedDepositNftData.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<FixedDepositNftData>, I>>(object: I): FixedDepositNftData {
+    const message = createBaseFixedDepositNftData();
+    message.fixedDepositId = object.fixedDepositId ?? 0;
+    message.settlementRegionId = object.settlementRegionId ?? "";
+    message.status = object.status ?? 0;
+    return message;
+  },
+};
+
 type Builtin = Date | Function | Uint8Array | string | number | boolean | undefined;
 
 export type DeepPartial<T> = T extends Builtin ? T
@@ -167,6 +323,17 @@ export type Exact<P, I> = P extends Builtin ? P
     & P
     & { [K in keyof P as Extract<K, keyof I>]: Exact<P[K], I[K & keyof I]> }
     & { [K in Exclude<keyof I, KeysOfUnion<P>>]: never };
+
+function longToNumber(int64: { toString(): string }): number {
+  const num = globalThis.Number(int64.toString());
+  if (num > globalThis.Number.MAX_SAFE_INTEGER) {
+    throw new globalThis.Error("Value is larger than Number.MAX_SAFE_INTEGER");
+  }
+  if (num < globalThis.Number.MIN_SAFE_INTEGER) {
+    throw new globalThis.Error("Value is smaller than Number.MIN_SAFE_INTEGER");
+  }
+  return num;
+}
 
 function isSet(value: any): boolean {
   return value !== null && value !== undefined;

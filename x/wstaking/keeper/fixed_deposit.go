@@ -94,6 +94,13 @@ func (k Keeper) GetFixedDepositByAcct(ctx sdk.Context, acct string) ([]types.Fix
 		if !found {
 			return nil, types.ErrNoFixedDepositFound.Wrapf("index inconsistency: fixed deposit id %d not found in store", GetFixedDepositIDFromBytes(id))
 		}
+		// Account prefixes can overlap (fd-1 and fd-10); only return exact owners.
+		if fixedDeposit.Account != acct {
+			if _, err := sdk.AccAddressFromBech32(acct); err == nil {
+				return nil, types.ErrNoFixedDepositFound.Wrap("account index does not match deposit account")
+			}
+			continue
+		}
 		list = append(list, fixedDeposit)
 	}
 
@@ -191,4 +198,12 @@ func (k Keeper) GetFixedDepositSctPromptIndex(ctx sdk.Context, fixDepositId uint
 		return false
 	}
 	return true
+}
+
+// ChangeFixedDepositAccount replaces the old account index atomically with its record.
+func (k *Keeper) ChangeFixedDepositAccount(ctx sdk.Context, fixedDeposit types.FixedDeposit, tokenId string) {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.FixedDepositKeyAcct+fixedDeposit.Account))
+	store.Delete(GetFixedDepositIDBytes(fixedDeposit.Id))
+	fixedDeposit.Account = tokenId
+	k.SetFixedDeposit(ctx, fixedDeposit)
 }

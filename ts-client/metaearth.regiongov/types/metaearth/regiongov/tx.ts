@@ -32,6 +32,10 @@ export interface MsgSubmitProposal {
   summary: string;
   /** voting_period is the voting duration in seconds. */
   votingPeriod: number;
+  /**
+   * At submission, each receiver must be its region's current operator account
+   * or one of that region's two DAO-configured treasury receivers.
+   */
   treasury: TreasuryWithdrawPayload | undefined;
   replaceOperator: ReplaceRegionOperatorPayload | undefined;
 }
@@ -154,6 +158,20 @@ export interface MsgUnfreezeEquity {
 
 /** MsgUnfreezeEquityResponse is the empty response of UnfreezeEquity. */
 export interface MsgUnfreezeEquityResponse {
+}
+
+/** MsgSetTreasuryReceivers is signed by the global DAO. */
+export interface MsgSetTreasuryReceivers {
+  authority: string;
+  regionId: string;
+  addresses: string[];
+}
+
+/**
+ * MsgSetTreasuryReceiversResponse is the empty response of
+ * SetTreasuryReceivers.
+ */
+export interface MsgSetTreasuryReceiversResponse {
 }
 
 function createBaseMsgSubmitProposal(): MsgSubmitProposal {
@@ -1989,6 +2007,165 @@ export const MsgUnfreezeEquityResponse: MessageFns<MsgUnfreezeEquityResponse> = 
   },
 };
 
+function createBaseMsgSetTreasuryReceivers(): MsgSetTreasuryReceivers {
+  return { authority: "", regionId: "", addresses: [] };
+}
+
+export const MsgSetTreasuryReceivers: MessageFns<MsgSetTreasuryReceivers> = {
+  encode(message: MsgSetTreasuryReceivers, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.authority !== "") {
+      writer.uint32(10).string(message.authority);
+    }
+    if (message.regionId !== "") {
+      writer.uint32(18).string(message.regionId);
+    }
+    for (const v of message.addresses) {
+      writer.uint32(26).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSetTreasuryReceivers {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseMsgSetTreasuryReceivers();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.authority = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.regionId = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.addresses.push(reader.string());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): MsgSetTreasuryReceivers {
+    return {
+      authority: isSet(object.authority) ? globalThis.String(object.authority) : "",
+      regionId: isSet(object.regionId)
+        ? globalThis.String(object.regionId)
+        : isSet(object.region_id)
+        ? globalThis.String(object.region_id)
+        : "",
+      addresses: globalThis.Array.isArray(object?.addresses)
+        ? object.addresses.map((e: any) => globalThis.String(e))
+        : [],
+    };
+  },
+
+  toJSON(message: MsgSetTreasuryReceivers): unknown {
+    const obj: any = {};
+    if (message.authority !== "") {
+      obj.authority = message.authority;
+    }
+    if (message.regionId !== "") {
+      obj.regionId = message.regionId;
+    }
+    if (message.addresses?.length) {
+      obj.addresses = message.addresses;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSetTreasuryReceivers>, I>>(base?: I): MsgSetTreasuryReceivers {
+    return MsgSetTreasuryReceivers.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSetTreasuryReceivers>, I>>(object: I): MsgSetTreasuryReceivers {
+    const message = createBaseMsgSetTreasuryReceivers();
+    message.authority = object.authority ?? "";
+    message.regionId = object.regionId ?? "";
+    message.addresses = object.addresses?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseMsgSetTreasuryReceiversResponse(): MsgSetTreasuryReceiversResponse {
+  return {};
+}
+
+export const MsgSetTreasuryReceiversResponse: MessageFns<MsgSetTreasuryReceiversResponse> = {
+  encode(_: MsgSetTreasuryReceiversResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSetTreasuryReceiversResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseMsgSetTreasuryReceiversResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(_: any): MsgSetTreasuryReceiversResponse {
+    return {};
+  },
+
+  toJSON(_: MsgSetTreasuryReceiversResponse): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSetTreasuryReceiversResponse>, I>>(base?: I): MsgSetTreasuryReceiversResponse {
+    return MsgSetTreasuryReceiversResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSetTreasuryReceiversResponse>, I>>(_: I): MsgSetTreasuryReceiversResponse {
+    const message = createBaseMsgSetTreasuryReceiversResponse();
+    return message;
+  },
+};
+
 /** Msg defines the regiongov Msg service. */
 export interface Msg {
   /**
@@ -2016,6 +2193,8 @@ export interface Msg {
   FreezeEquity(request: MsgFreezeEquity): Promise<MsgFreezeEquityResponse>;
   /** UnfreezeEquity restores one equity address immediately. */
   UnfreezeEquity(request: MsgUnfreezeEquity): Promise<MsgUnfreezeEquityResponse>;
+  /** SetTreasuryReceivers replaces a region's additional receivers (0-2). An empty list clears them. */
+  SetTreasuryReceivers(request: MsgSetTreasuryReceivers): Promise<MsgSetTreasuryReceiversResponse>;
 }
 
 export const MsgServiceName = "metaearth.regiongov.Msg";
@@ -2036,6 +2215,7 @@ export class MsgClientImpl implements Msg {
     this.UnfreezeRegion = this.UnfreezeRegion.bind(this);
     this.FreezeEquity = this.FreezeEquity.bind(this);
     this.UnfreezeEquity = this.UnfreezeEquity.bind(this);
+    this.SetTreasuryReceivers = this.SetTreasuryReceivers.bind(this);
   }
   SubmitProposal(request: MsgSubmitProposal): Promise<MsgSubmitProposalResponse> {
     const data = MsgSubmitProposal.encode(request).finish();
@@ -2101,6 +2281,12 @@ export class MsgClientImpl implements Msg {
     const data = MsgUnfreezeEquity.encode(request).finish();
     const promise = this.rpc.request(this.service, "UnfreezeEquity", data);
     return promise.then((data) => MsgUnfreezeEquityResponse.decode(new BinaryReader(data)));
+  }
+
+  SetTreasuryReceivers(request: MsgSetTreasuryReceivers): Promise<MsgSetTreasuryReceiversResponse> {
+    const data = MsgSetTreasuryReceivers.encode(request).finish();
+    const promise = this.rpc.request(this.service, "SetTreasuryReceivers", data);
+    return promise.then((data) => MsgSetTreasuryReceiversResponse.decode(new BinaryReader(data)));
   }
 }
 

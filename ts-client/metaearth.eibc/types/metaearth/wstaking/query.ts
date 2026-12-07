@@ -8,8 +8,10 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { PageRequest, PageResponse } from "../../cosmos/base/query/v1beta1/pagination";
 import { Coin, DecCoin } from "../../cosmos/base/v1beta1/coin";
+import { NFT } from "../../cosmos/nft/v1beta1/nft";
 import { QueryDelegationRequest, QueryDelegationResponse } from "../../cosmos/staking/v1beta1/query";
 import { Delegation } from "../../cosmos/staking/v1beta1/staking";
+import { FixedDepositNftStatus, fixedDepositNftStatusFromJSON, fixedDepositNftStatusToJSON } from "../wnft/data";
 import {
   FixedDeposit,
   FixedDepositCfg,
@@ -82,6 +84,19 @@ export interface QueryGetFixedDepositRequest {
 
 export interface QueryGetFixedDepositResponse {
   FixedDeposit: FixedDeposit | undefined;
+}
+
+export interface QueryFixedDepositByTokenIdRequest {
+  tokenId: string;
+}
+
+export interface QueryFixedDepositByTokenIdResponse {
+  nft: NFT | undefined;
+  owner: string;
+  status: FixedDepositNftStatus;
+  fixedDepositId: number;
+  /** Absent after redemption; the NFT itself remains transferable. */
+  fixedDeposit: FixedDeposit | undefined;
 }
 
 export interface QueryAllFixedDepositRequest {
@@ -1052,6 +1067,212 @@ export const QueryGetFixedDepositResponse: MessageFns<QueryGetFixedDepositRespon
     const message = createBaseQueryGetFixedDepositResponse();
     message.FixedDeposit = (object.FixedDeposit !== undefined && object.FixedDeposit !== null)
       ? FixedDeposit.fromPartial(object.FixedDeposit)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseQueryFixedDepositByTokenIdRequest(): QueryFixedDepositByTokenIdRequest {
+  return { tokenId: "" };
+}
+
+export const QueryFixedDepositByTokenIdRequest: MessageFns<QueryFixedDepositByTokenIdRequest> = {
+  encode(message: QueryFixedDepositByTokenIdRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.tokenId !== "") {
+      writer.uint32(10).string(message.tokenId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFixedDepositByTokenIdRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFixedDepositByTokenIdRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.tokenId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFixedDepositByTokenIdRequest {
+    return {
+      tokenId: isSet(object.tokenId)
+        ? globalThis.String(object.tokenId)
+        : isSet(object.token_id)
+        ? globalThis.String(object.token_id)
+        : "",
+    };
+  },
+
+  toJSON(message: QueryFixedDepositByTokenIdRequest): unknown {
+    const obj: any = {};
+    if (message.tokenId !== "") {
+      obj.tokenId = message.tokenId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFixedDepositByTokenIdRequest>, I>>(
+    base?: I,
+  ): QueryFixedDepositByTokenIdRequest {
+    return QueryFixedDepositByTokenIdRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFixedDepositByTokenIdRequest>, I>>(
+    object: I,
+  ): QueryFixedDepositByTokenIdRequest {
+    const message = createBaseQueryFixedDepositByTokenIdRequest();
+    message.tokenId = object.tokenId ?? "";
+    return message;
+  },
+};
+
+function createBaseQueryFixedDepositByTokenIdResponse(): QueryFixedDepositByTokenIdResponse {
+  return { nft: undefined, owner: "", status: 0, fixedDepositId: 0, fixedDeposit: undefined };
+}
+
+export const QueryFixedDepositByTokenIdResponse: MessageFns<QueryFixedDepositByTokenIdResponse> = {
+  encode(message: QueryFixedDepositByTokenIdResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.nft !== undefined) {
+      NFT.encode(message.nft, writer.uint32(10).fork()).join();
+    }
+    if (message.owner !== "") {
+      writer.uint32(18).string(message.owner);
+    }
+    if (message.status !== 0) {
+      writer.uint32(24).int32(message.status);
+    }
+    if (message.fixedDepositId !== 0) {
+      writer.uint32(32).uint64(message.fixedDepositId);
+    }
+    if (message.fixedDeposit !== undefined) {
+      FixedDeposit.encode(message.fixedDeposit, writer.uint32(42).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFixedDepositByTokenIdResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFixedDepositByTokenIdResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.nft = NFT.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.owner = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.status = reader.int32() as any;
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.fixedDepositId = longToNumber(reader.uint64());
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.fixedDeposit = FixedDeposit.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFixedDepositByTokenIdResponse {
+    return {
+      nft: isSet(object.nft) ? NFT.fromJSON(object.nft) : undefined,
+      owner: isSet(object.owner) ? globalThis.String(object.owner) : "",
+      status: isSet(object.status) ? fixedDepositNftStatusFromJSON(object.status) : 0,
+      fixedDepositId: isSet(object.fixedDepositId)
+        ? globalThis.Number(object.fixedDepositId)
+        : isSet(object.fixed_deposit_id)
+        ? globalThis.Number(object.fixed_deposit_id)
+        : 0,
+      fixedDeposit: isSet(object.fixedDeposit)
+        ? FixedDeposit.fromJSON(object.fixedDeposit)
+        : isSet(object.fixed_deposit)
+        ? FixedDeposit.fromJSON(object.fixed_deposit)
+        : undefined,
+    };
+  },
+
+  toJSON(message: QueryFixedDepositByTokenIdResponse): unknown {
+    const obj: any = {};
+    if (message.nft !== undefined) {
+      obj.nft = NFT.toJSON(message.nft);
+    }
+    if (message.owner !== "") {
+      obj.owner = message.owner;
+    }
+    if (message.status !== 0) {
+      obj.status = fixedDepositNftStatusToJSON(message.status);
+    }
+    if (message.fixedDepositId !== 0) {
+      obj.fixedDepositId = Math.round(message.fixedDepositId);
+    }
+    if (message.fixedDeposit !== undefined) {
+      obj.fixedDeposit = FixedDeposit.toJSON(message.fixedDeposit);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFixedDepositByTokenIdResponse>, I>>(
+    base?: I,
+  ): QueryFixedDepositByTokenIdResponse {
+    return QueryFixedDepositByTokenIdResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFixedDepositByTokenIdResponse>, I>>(
+    object: I,
+  ): QueryFixedDepositByTokenIdResponse {
+    const message = createBaseQueryFixedDepositByTokenIdResponse();
+    message.nft = (object.nft !== undefined && object.nft !== null) ? NFT.fromPartial(object.nft) : undefined;
+    message.owner = object.owner ?? "";
+    message.status = object.status ?? 0;
+    message.fixedDepositId = object.fixedDepositId ?? 0;
+    message.fixedDeposit = (object.fixedDeposit !== undefined && object.fixedDeposit !== null)
+      ? FixedDeposit.fromPartial(object.fixedDeposit)
       : undefined;
     return message;
   },
@@ -2531,6 +2752,7 @@ export interface Query {
   /** Queries a list of FixedDeposit items. */
   FixedDeposit(request: QueryGetFixedDepositRequest): Promise<QueryGetFixedDepositResponse>;
   FixedDepositAll(request: QueryAllFixedDepositRequest): Promise<QueryAllFixedDepositResponse>;
+  FixedDepositByTokenId(request: QueryFixedDepositByTokenIdRequest): Promise<QueryFixedDepositByTokenIdResponse>;
   FixedDepositCfg(request: QueryFixedDepositCfgRequest): Promise<QueryFixedDepositCfgResponse>;
   FixedDepositCfgByTerm(request: QueryFixedDepositCfgByTermRequest): Promise<QueryFixedDepositCfgByTermResponse>;
   /** Delegation queries delegate info for given validator delegator pair. */
@@ -2564,6 +2786,7 @@ export class QueryClientImpl implements Query {
     this.FixedDepositByRegion = this.FixedDepositByRegion.bind(this);
     this.FixedDeposit = this.FixedDeposit.bind(this);
     this.FixedDepositAll = this.FixedDepositAll.bind(this);
+    this.FixedDepositByTokenId = this.FixedDepositByTokenId.bind(this);
     this.FixedDepositCfg = this.FixedDepositCfg.bind(this);
     this.FixedDepositCfgByTerm = this.FixedDepositCfgByTerm.bind(this);
     this.Delegation = this.Delegation.bind(this);
@@ -2628,6 +2851,12 @@ export class QueryClientImpl implements Query {
     const data = QueryAllFixedDepositRequest.encode(request).finish();
     const promise = this.rpc.request(this.service, "FixedDepositAll", data);
     return promise.then((data) => QueryAllFixedDepositResponse.decode(new BinaryReader(data)));
+  }
+
+  FixedDepositByTokenId(request: QueryFixedDepositByTokenIdRequest): Promise<QueryFixedDepositByTokenIdResponse> {
+    const data = QueryFixedDepositByTokenIdRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FixedDepositByTokenId", data);
+    return promise.then((data) => QueryFixedDepositByTokenIdResponse.decode(new BinaryReader(data)));
   }
 
   FixedDepositCfg(request: QueryFixedDepositCfgRequest): Promise<QueryFixedDepositCfgResponse> {

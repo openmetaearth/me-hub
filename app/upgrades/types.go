@@ -18,11 +18,13 @@ import (
 	sequencerkeeper "github.com/openmetaearth/me-hub/x/sequencer/keeper"
 	wgovkeeper "github.com/openmetaearth/me-hub/x/wgov/keeper"
 	wmintkeeper "github.com/openmetaearth/me-hub/x/wmint/keeper"
+	wnftkeeper "github.com/openmetaearth/me-hub/x/wnft/keeper"
 	wstakingkeeper "github.com/openmetaearth/me-hub/x/wstaking/keeper"
 )
 
 // UpgradeKeepers contains the keepers required by upgrade handlers.
 type UpgradeKeepers struct {
+	WNFTKeeper        *wnftkeeper.Keeper
 	AccountKeeper     *authkeeper.AccountKeeper
 	GovKeeper         *wgovkeeper.Keeper
 	RollappKeeper     *rollappkeeper.Keeper

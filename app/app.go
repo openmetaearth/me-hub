@@ -429,6 +429,7 @@ func (app *App) setupUpgradeHandler(upgrade upgrades.Upgrade) {
 		app.mm,
 		app.configurator,
 		&upgrades.UpgradeKeepers{
+			WNFTKeeper:        app.WNFTKeeper,
 			AccountKeeper:     &app.AccountKeeper,
 			GovKeeper:         app.GovKeeper,
 			RollappKeeper:     app.RollappKeeper,

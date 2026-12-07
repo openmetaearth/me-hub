@@ -17,7 +17,10 @@ service Msg {
 
 message TimeUpgradePlan {
   string name = 1;
-  google.protobuf.Timestamp target_time = 2 [(gogoproto.stdtime) = true, (gogoproto.nullable) = false];
+  google.protobuf.Timestamp target_time = 2 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
   string info = 3;
 }
 

@@ -32,6 +32,16 @@ export interface GenesisState {
   regionFreezes: RegionFreeze[];
   equityFreezes: EquityFreeze[];
   pendingActions: PendingAction[];
+  treasuryReceivers: RegionTreasuryReceivers[];
+}
+
+/**
+ * RegionTreasuryReceivers contains up to two DAO-configured accounts.
+ * The current region operator's account is resolved at proposal submission.
+ */
+export interface RegionTreasuryReceivers {
+  regionId: string;
+  addresses: string[];
 }
 
 function createBaseGenesisState(): GenesisState {
@@ -46,6 +56,7 @@ function createBaseGenesisState(): GenesisState {
     regionFreezes: [],
     equityFreezes: [],
     pendingActions: [],
+    treasuryReceivers: [],
   };
 }
 
@@ -80,6 +91,9 @@ export const GenesisState: MessageFns<GenesisState> = {
     }
     for (const v of message.pendingActions) {
       PendingAction.encode(v!, writer.uint32(82).fork()).join();
+    }
+    for (const v of message.treasuryReceivers) {
+      RegionTreasuryReceivers.encode(v!, writer.uint32(90).fork()).join();
     }
     return writer;
   },
@@ -177,6 +191,14 @@ export const GenesisState: MessageFns<GenesisState> = {
             message.pendingActions.push(PendingAction.decode(reader, reader.uint32()));
             continue;
           }
+          case 11: {
+            if (tag !== 90) {
+              break;
+            }
+
+            message.treasuryReceivers.push(RegionTreasuryReceivers.decode(reader, reader.uint32()));
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -225,6 +247,11 @@ export const GenesisState: MessageFns<GenesisState> = {
         : globalThis.Array.isArray(object?.pending_actions)
         ? object.pending_actions.map((e: any) => PendingAction.fromJSON(e))
         : [],
+      treasuryReceivers: globalThis.Array.isArray(object?.treasuryReceivers)
+        ? object.treasuryReceivers.map((e: any) => RegionTreasuryReceivers.fromJSON(e))
+        : globalThis.Array.isArray(object?.treasury_receivers)
+        ? object.treasury_receivers.map((e: any) => RegionTreasuryReceivers.fromJSON(e))
+        : [],
     };
   },
 
@@ -260,6 +287,9 @@ export const GenesisState: MessageFns<GenesisState> = {
     if (message.pendingActions?.length) {
       obj.pendingActions = message.pendingActions.map((e) => PendingAction.toJSON(e));
     }
+    if (message.treasuryReceivers?.length) {
+      obj.treasuryReceivers = message.treasuryReceivers.map((e) => RegionTreasuryReceivers.toJSON(e));
+    }
     return obj;
   },
 
@@ -280,6 +310,98 @@ export const GenesisState: MessageFns<GenesisState> = {
     message.regionFreezes = object.regionFreezes?.map((e) => RegionFreeze.fromPartial(e)) || [];
     message.equityFreezes = object.equityFreezes?.map((e) => EquityFreeze.fromPartial(e)) || [];
     message.pendingActions = object.pendingActions?.map((e) => PendingAction.fromPartial(e)) || [];
+    message.treasuryReceivers = object.treasuryReceivers?.map((e) => RegionTreasuryReceivers.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseRegionTreasuryReceivers(): RegionTreasuryReceivers {
+  return { regionId: "", addresses: [] };
+}
+
+export const RegionTreasuryReceivers: MessageFns<RegionTreasuryReceivers> = {
+  encode(message: RegionTreasuryReceivers, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.regionId !== "") {
+      writer.uint32(10).string(message.regionId);
+    }
+    for (const v of message.addresses) {
+      writer.uint32(18).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RegionTreasuryReceivers {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseRegionTreasuryReceivers();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.regionId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.addresses.push(reader.string());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): RegionTreasuryReceivers {
+    return {
+      regionId: isSet(object.regionId)
+        ? globalThis.String(object.regionId)
+        : isSet(object.region_id)
+        ? globalThis.String(object.region_id)
+        : "",
+      addresses: globalThis.Array.isArray(object?.addresses)
+        ? object.addresses.map((e: any) => globalThis.String(e))
+        : [],
+    };
+  },
+
+  toJSON(message: RegionTreasuryReceivers): unknown {
+    const obj: any = {};
+    if (message.regionId !== "") {
+      obj.regionId = message.regionId;
+    }
+    if (message.addresses?.length) {
+      obj.addresses = message.addresses;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<RegionTreasuryReceivers>, I>>(base?: I): RegionTreasuryReceivers {
+    return RegionTreasuryReceivers.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<RegionTreasuryReceivers>, I>>(object: I): RegionTreasuryReceivers {
+    const message = createBaseRegionTreasuryReceivers();
+    message.regionId = object.regionId ?? "";
+    message.addresses = object.addresses?.map((e) => e) || [];
     return message;
   },
 };

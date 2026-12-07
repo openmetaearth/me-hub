@@ -14,6 +14,7 @@ import { MsgWithdrawDelegatorReward } from "./types/metaearth/wstaking/tx";
 import { MsgNewFixedDepositCfg } from "./types/metaearth/wstaking/tx";
 import { MsgSetFixedDepositCfgRate } from "./types/metaearth/wstaking/tx";
 import { MsgDoFixedDeposit } from "./types/metaearth/wstaking/tx";
+import { MsgDoFixedDepositNft, MsgBindFixedDepositNft } from "./types/metaearth/wstaking/tx";
 import { MsgReviewRecord } from "./types/metaearth/wstaking/tx";
 import { MsgTransferRegion } from "./types/metaearth/wstaking/tx";
 
@@ -32,6 +33,8 @@ const msgTypes: Array<[string, GeneratedType]>  = [
     ["/metaearth.wstaking.MsgNewFixedDepositCfg", toCosmjsGeneratedType(MsgNewFixedDepositCfg)],
     ["/metaearth.wstaking.MsgSetFixedDepositCfgRate", toCosmjsGeneratedType(MsgSetFixedDepositCfgRate)],
     ["/metaearth.wstaking.MsgDoFixedDeposit", toCosmjsGeneratedType(MsgDoFixedDeposit)],
+    ["/metaearth.wstaking.MsgDoFixedDepositNft", toCosmjsGeneratedType(MsgDoFixedDepositNft)],
+    ["/metaearth.wstaking.MsgBindFixedDepositNft", toCosmjsGeneratedType(MsgBindFixedDepositNft)],
     ["/metaearth.wstaking.MsgReviewRecord", toCosmjsGeneratedType(MsgReviewRecord)],
     ["/metaearth.wstaking.MsgTransferRegion", toCosmjsGeneratedType(MsgTransferRegion)],
     

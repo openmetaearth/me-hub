@@ -39,3 +39,5 @@ export {
     Height,
     
  }
+export { FixedDepositNftData, FixedDepositNftStatus } from "./types/metaearth/wnft/data";
+export { FixedDepositNftInfo } from "./types/metaearth/wstaking/tx";

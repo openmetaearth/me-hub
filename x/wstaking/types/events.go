@@ -9,6 +9,9 @@ const (
 	EventTypeUnDelegate                       = "undelegate"
 	EventTypeDoFixedDeposit                   = "fixed_deposit"
 	EventTypeDoFixedDepositForSctPrompt       = "fixed_deposit_for_sct_prompt"
+	EventTypeDoFixedDepositNft                = "fixed_deposit_nft"
+	EventTypeBindFixedDepositNft              = "bind_fixed_deposit_nft"
+	EventTypeRedeemFixedDepositNft            = "redeem_fixed_deposit_nft"
 	EventTypeDoFixedWithDraw                  = "fixed_withdraw"
 	EventTypeSettleDelRewardsForKyc           = "settle_del_rewards_for_kyc"
 	EventTypeWithdrawFromRegion               = "withdraw_from_region"
@@ -74,4 +77,5 @@ const (
 	AttributeKeyNewValidator              = "new_validator"
 	AttributeKeyGrantedAddress            = "granted_address"
 	AttributeKeyBlockHeight               = "block_height"
+	AttributeKeyTokenID                   = "token_id"
 )
