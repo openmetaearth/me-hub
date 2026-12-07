@@ -183,7 +183,8 @@ var xxx_messageInfo_MsgScheduleTimeUpgradeResponse proto.InternalMessageInfo
 
 type MsgCancelTimeUpgrade struct {
 	Authority string `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
-	// Require the expected name so stale proposals cannot cancel a different plan.
+	// Require the expected name so stale proposals cannot cancel a different
+	// plan.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 }
 

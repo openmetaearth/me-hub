@@ -105,7 +105,7 @@ func (k Keeper) CancelTimeUpgrade(ctx context.Context, msg *types.MsgCancelTimeU
 		return nil, sdkerrors.ErrInvalidRequest.Wrapf("no pending time upgrade named %q", msg.Name)
 	}
 	sdkCtx.KVStore(k.storeKey).Delete(pendingKey)
-	sdkCtx.EventManager().EmitEvent(sdk.NewEvent("time_upgrade_cancelled", sdk.NewAttribute("name", p.Name)))
+	sdkCtx.EventManager().EmitEvent(sdk.NewEvent("time_upgrade_canceled", sdk.NewAttribute("name", p.Name)))
 	return &types.MsgCancelTimeUpgradeResponse{}, nil
 }
 

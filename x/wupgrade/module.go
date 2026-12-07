@@ -33,6 +33,7 @@ func (AppModuleBasic) GetTxCmd() *cobra.Command                    { return nil 
 func (AppModuleBasic) RegisterInterfaces(r codectypes.InterfaceRegistry) {
 	types.RegisterInterfaces(r)
 }
+
 func (AppModuleBasic) GetQueryCmd() *cobra.Command {
 	root := &cobra.Command{Use: types.ModuleName, Short: "Time-based upgrade queries", RunE: client.ValidateCmd}
 	pending := &cobra.Command{
@@ -55,14 +56,17 @@ func (AppModuleBasic) GetQueryCmd() *cobra.Command {
 	root.AddCommand(pending)
 	return root
 }
+
 func (AppModuleBasic) RegisterGRPCGatewayRoutes(c client.Context, mux *runtime.ServeMux) {
 	if err := types.RegisterQueryHandlerClient(context.Background(), mux, types.NewQueryClient(c)); err != nil {
 		panic(err)
 	}
 }
+
 func (AppModuleBasic) DefaultGenesis(cdc codec.JSONCodec) json.RawMessage {
 	return cdc.MustMarshalJSON(&types.GenesisState{})
 }
+
 func (AppModuleBasic) ValidateGenesis(cdc codec.JSONCodec, _ client.TxEncodingConfig, bz json.RawMessage) error {
 	if len(bz) == 0 { // genesis from before wupgrade
 		return nil
@@ -108,6 +112,7 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	types.RegisterMsgServer(cfg.MsgServer(), am.keeper)
 	types.RegisterQueryServer(cfg.QueryServer(), am.keeper)
 }
+
 func (am AppModule) InitGenesis(ctx sdk.Context, cdc codec.JSONCodec, bz json.RawMessage) []abci.ValidatorUpdate {
 	var gs types.GenesisState
 	cdc.MustUnmarshalJSON(bz, &gs)
@@ -121,6 +126,7 @@ func (am AppModule) InitGenesis(ctx sdk.Context, cdc codec.JSONCodec, bz json.Ra
 	}
 	return nil
 }
+
 func (am AppModule) ExportGenesis(ctx sdk.Context, cdc codec.JSONCodec) json.RawMessage {
 	p, err := am.keeper.pending(ctx)
 	if err != nil {
