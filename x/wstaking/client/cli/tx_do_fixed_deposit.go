@@ -93,7 +93,6 @@ func NewFixedDepositForSctPromptCmd() *cobra.Command {
 	return cmd
 }
 
-
 var _ = strconv.Itoa(0)
 
 func NewFixedWithdrawCmd() *cobra.Command {

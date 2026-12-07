@@ -351,7 +351,7 @@ func (k MsgServer) DoFixedDepositForSctPrompt(goCtx context.Context, msg *types.
 	if err != nil {
 		return nil, sdkerrors.Wrapf(types.ErrDoFixedDeposit, "do fixed deposit for sct prompt error (%s)", err.Error())
 	}
-	//storage
+	// storage
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	k.SetFixedDepositSctPromptIndex(ctx, resp.Id)
 	//
