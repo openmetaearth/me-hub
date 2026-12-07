@@ -24,7 +24,8 @@ var _ = math.Inf
 // proto package needs to be updated.
 const _ = proto.GoGoProtoPackageIsVersion3 // please upgrade the proto package
 
-// FixedDepositNftStatus records whether the associated deposit has been redeemed.
+// FixedDepositNftStatus records whether the associated deposit has been
+// redeemed.
 type FixedDepositNftStatus int32
 
 const (
@@ -141,7 +142,8 @@ func (m *ClassMetadata) GetCreator() string {
 	return ""
 }
 
-// FixedDepositNftData contains immutable deposit links and the redemption state.
+// FixedDepositNftData contains immutable deposit links and the redemption
+// state.
 type FixedDepositNftData struct {
 	FixedDepositId     uint64                `protobuf:"varint,1,opt,name=fixed_deposit_id,json=fixedDepositId,proto3" json:"fixed_deposit_id,omitempty"`
 	SettlementRegionId string                `protobuf:"bytes,2,opt,name=settlement_region_id,json=settlementRegionId,proto3" json:"settlement_region_id,omitempty"`

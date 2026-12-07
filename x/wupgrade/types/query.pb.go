@@ -149,7 +149,8 @@ const _ = grpc.SupportPackageIsVersion4
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type QueryClient interface {
-	// Empty after conversion; query x/upgrade CurrentPlan for the resolved height.
+	// Empty after conversion; query x/upgrade CurrentPlan for the resolved
+	// height.
 	PendingTimeUpgrade(ctx context.Context, in *QueryPendingTimeUpgradeRequest, opts ...grpc.CallOption) (*QueryPendingTimeUpgradeResponse, error)
 }
 
@@ -172,7 +173,8 @@ func (c *queryClient) PendingTimeUpgrade(ctx context.Context, in *QueryPendingTi
 
 // QueryServer is the server API for Query service.
 type QueryServer interface {
-	// Empty after conversion; query x/upgrade CurrentPlan for the resolved height.
+	// Empty after conversion; query x/upgrade CurrentPlan for the resolved
+	// height.
 	PendingTimeUpgrade(context.Context, *QueryPendingTimeUpgradeRequest) (*QueryPendingTimeUpgradeResponse, error)
 }
 

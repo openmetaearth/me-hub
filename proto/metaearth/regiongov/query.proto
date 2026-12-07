@@ -42,7 +42,8 @@ service Query {
     option (google.api.http).get = "/metaearth/regiongov/equity/{region_id}";
   }
 
-  // TreasuryReceivers returns a region's DAO-configured treasury receiver addresses.
+  // TreasuryReceivers returns a region's DAO-configured treasury receiver
+  // addresses.
   rpc TreasuryReceivers(QueryTreasuryReceiversRequest) returns (QueryTreasuryReceiversResponse) {
     option (google.api.http).get = "/metaearth/regiongov/treasury_receivers/{region_id}";
   }
@@ -136,7 +137,8 @@ message QueryTreasuryReceiversRequest {
   string region_id = 1;
 }
 
-// QueryTreasuryReceiversResponse contains an empty address list if not configured.
+// QueryTreasuryReceiversResponse contains an empty address list if not
+// configured.
 message QueryTreasuryReceiversResponse {
   RegionTreasuryReceivers treasury_receivers = 1 [(gogoproto.nullable) = false];
 }

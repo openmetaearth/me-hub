@@ -275,7 +275,8 @@ message MsgDoFixedDepositResponse {
   uint64 id = 1;
 }
 
-// FixedDepositNftInfo contains user-provided URI metadata; financial links are assigned by the chain.
+// FixedDepositNftInfo contains user-provided URI metadata; financial links are
+// assigned by the chain.
 message FixedDepositNftInfo {
   string uri = 1;
   string uri_hash = 2;

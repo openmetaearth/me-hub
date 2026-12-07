@@ -678,7 +678,8 @@ func (x *QueryTreasuryReceiversRequest) GetRegionId() string {
 	return ""
 }
 
-// QueryTreasuryReceiversResponse contains an empty address list if not configured.
+// QueryTreasuryReceiversResponse contains an empty address list if not
+// configured.
 type QueryTreasuryReceiversResponse struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

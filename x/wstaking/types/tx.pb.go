@@ -1342,7 +1342,8 @@ func (m *MsgDoFixedDepositResponse) GetId() uint64 {
 	return 0
 }
 
-// FixedDepositNftInfo contains user-provided URI metadata; financial links are assigned by the chain.
+// FixedDepositNftInfo contains user-provided URI metadata; financial links are
+// assigned by the chain.
 type FixedDepositNftInfo struct {
 	Uri     string `protobuf:"bytes,1,opt,name=uri,proto3" json:"uri,omitempty"`
 	UriHash string `protobuf:"bytes,2,opt,name=uri_hash,json=uriHash,proto3" json:"uri_hash,omitempty"`

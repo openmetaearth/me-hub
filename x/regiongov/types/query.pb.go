@@ -647,7 +647,8 @@ func (m *QueryTreasuryReceiversRequest) GetRegionId() string {
 	return ""
 }
 
-// QueryTreasuryReceiversResponse contains an empty address list if not configured.
+// QueryTreasuryReceiversResponse contains an empty address list if not
+// configured.
 type QueryTreasuryReceiversResponse struct {
 	TreasuryReceivers RegionTreasuryReceivers `protobuf:"bytes,1,opt,name=treasury_receivers,json=treasuryReceivers,proto3" json:"treasury_receivers"`
 }
@@ -1195,7 +1196,8 @@ type QueryClient interface {
 	Electors(ctx context.Context, in *QueryElectorsRequest, opts ...grpc.CallOption) (*QueryElectorsResponse, error)
 	// Equity queries the public equity addresses of one region.
 	Equity(ctx context.Context, in *QueryEquityRequest, opts ...grpc.CallOption) (*QueryEquityResponse, error)
-	// TreasuryReceivers returns a region's DAO-configured treasury receiver addresses.
+	// TreasuryReceivers returns a region's DAO-configured treasury receiver
+	// addresses.
 	TreasuryReceivers(ctx context.Context, in *QueryTreasuryReceiversRequest, opts ...grpc.CallOption) (*QueryTreasuryReceiversResponse, error)
 	// RegionFreeze queries whether a region is frozen.
 	RegionFreeze(ctx context.Context, in *QueryRegionFreezeRequest, opts ...grpc.CallOption) (*QueryRegionFreezeResponse, error)
@@ -1328,7 +1330,8 @@ type QueryServer interface {
 	Electors(context.Context, *QueryElectorsRequest) (*QueryElectorsResponse, error)
 	// Equity queries the public equity addresses of one region.
 	Equity(context.Context, *QueryEquityRequest) (*QueryEquityResponse, error)
-	// TreasuryReceivers returns a region's DAO-configured treasury receiver addresses.
+	// TreasuryReceivers returns a region's DAO-configured treasury receiver
+	// addresses.
 	TreasuryReceivers(context.Context, *QueryTreasuryReceiversRequest) (*QueryTreasuryReceiversResponse, error)
 	// RegionFreeze queries whether a region is frozen.
 	RegionFreeze(context.Context, *QueryRegionFreezeRequest) (*QueryRegionFreezeResponse, error)
