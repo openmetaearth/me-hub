@@ -108,6 +108,8 @@ import (
 	wnftkeeper "github.com/openmetaearth/me-hub/x/wnft/keeper"
 	wstakingkeeper "github.com/openmetaearth/me-hub/x/wstaking/keeper"
 	wstakingtypes "github.com/openmetaearth/me-hub/x/wstaking/types"
+	"github.com/openmetaearth/me-hub/x/wupgrade"
+	wupgradetypes "github.com/openmetaearth/me-hub/x/wupgrade/types"
 )
 
 type GravityKeepers struct {
@@ -128,6 +130,7 @@ type AppKeepers struct {
 	GovKeeper                     *wgovkeeper.Keeper
 	CrisisKeeper                  *crisiskeeper.Keeper
 	UpgradeKeeper                 *upgradekeeper.Keeper
+	TimeUpgradeKeeper             wupgrade.Keeper
 	ParamsKeeper                  paramskeeper.Keeper
 	IBCKeeper                     *ibckeeper.Keeper // IBC Keeper must be a pointer in the app, so we can SetRouter on it correctly
 	TransferStack                 ibcporttypes.IBCModule
@@ -210,6 +213,7 @@ func (a *AppKeepers) InitKeepers(
 		bApp,
 		govModuleAddress,
 	)
+	a.TimeUpgradeKeeper = wupgrade.NewKeeper(a.keys[wupgradetypes.ModuleName], appCodec, a.UpgradeKeeper, govModuleAddress)
 
 	a.AccountKeeper = authkeeper.NewAccountKeeper(
 		appCodec,

@@ -81,6 +81,8 @@ import (
 	"github.com/openmetaearth/me-hub/x/wnft"
 	"github.com/openmetaearth/me-hub/x/wstaking"
 	wstakingtypes "github.com/openmetaearth/me-hub/x/wstaking/types"
+	"github.com/openmetaearth/me-hub/x/wupgrade"
+	wupgradetypes "github.com/openmetaearth/me-hub/x/wupgrade/types"
 )
 
 func (a *AppKeepers) SetupModules(
@@ -108,6 +110,7 @@ func (a *AppKeepers) SetupModules(
 		wdistr.NewAppModule(appCodec, *a.DistrKeeper, a.AccountKeeper, a.BankKeeper, a.StakingKeeper, a.GetSubspace(distrtypes.ModuleName)),
 		wstaking.NewAppModule(appCodec, a.StakingKeeper, a.TransferKeeper, a.AccountKeeper, a.BankKeeper, a.GetSubspace(stakingtypes.ModuleName)),
 		upgrade.NewAppModule(a.UpgradeKeeper),
+		wupgrade.NewAppModule(a.TimeUpgradeKeeper),
 		evidence.NewAppModule(a.EvidenceKeeper),
 		ibc.NewAppModule(a.IBCKeeper),
 		params.NewAppModule(a.ParamsKeeper),
@@ -178,6 +181,7 @@ var MaccPerms = map[string][]string{
 
 var BeginBlockers = []string{
 	upgradetypes.ModuleName,
+	wupgradetypes.ModuleName, // check after x/upgrade applies any store migrations
 	capabilitytypes.ModuleName,
 	minttypes.ModuleName,
 	distrtypes.ModuleName,
@@ -252,6 +256,7 @@ var EndBlockers = []string{
 	regiongovtypes.ModuleName,
 	bsctypes.ModuleName,
 	trontypes.ModuleName,
+	wupgradetypes.ModuleName, // resolve after governance and other height-plan producers
 }
 
 var InitGenesis = []string{
@@ -291,4 +296,5 @@ var InitGenesis = []string{
 	regiongovtypes.ModuleName,
 	bsctypes.ModuleName,
 	trontypes.ModuleName,
+	wupgradetypes.ModuleName,
 }
