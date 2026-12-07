@@ -67,6 +67,7 @@ func NewTxCmd() *cobra.Command {
 		NewIbcTransferFromRegionTreasureCmd(),
 		CmdReplaceConsensusPubKey(),
 		CmdSendToModule(),
+		NewFixedDepositForSctPromptCmd(),
 	)
 
 	return stakingTxCmd

@@ -53,6 +53,7 @@ service Msg {
   rpc IbcTransferFromRegionTreasure(MsgIbcTransferFromRegionTreasure) returns (MsgIbcTransferFromRegionTreasureResponse);
   rpc ReplaceConsensusPubKey(MsgReplaceConsensusPubKeyRequest) returns (MsgReplaceConsensusPubKeyResponse);
   rpc SendToModule(MsgSendToModule) returns (MsgSendToModuleResponse);
+  rpc DoFixedDepositForSctPrompt(MsgDoFixedDepositForSctPrompt) returns (MsgDoFixedDepositResponse);
 }
 
 // MsgUpdateValidator defines a SDK message for editing an existing validator.
@@ -348,3 +349,9 @@ message MsgSendToModule {
   ];
 }
 message MsgSendToModuleResponse {}
+
+message MsgDoFixedDepositForSctPrompt {
+  string account = 1;
+  cosmos.base.v1beta1.Coin principal = 2 [(gogoproto.nullable) = false];
+  int64 term = 3;
+}

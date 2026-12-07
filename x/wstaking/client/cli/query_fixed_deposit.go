@@ -83,6 +83,42 @@ func CmdShowFixedDeposit() *cobra.Command {
 	return cmd
 }
 
+func CmdShowFixedDepositSctPrompt() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "show-fixed-deposit-for-sct-prompt [id]",
+		Short: "show a fixed_deposit for sct prompt",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientQueryContext(cmd)
+			if err != nil {
+				return err
+			}
+
+			queryClient := types.NewQueryClient(clientCtx)
+
+			id, err := strconv.ParseUint(args[0], 10, 64)
+			if err != nil {
+				return err
+			}
+
+			params := &types.QueryGetFixedDepositRequest{
+				Id: id,
+			}
+
+			res, err := queryClient.FixedDepositForSctPrompt(cmd.Context(), params)
+			if err != nil {
+				return err
+			}
+
+			return clientCtx.PrintProto(res)
+		},
+	}
+
+	flags.AddQueryFlagsToCmd(cmd)
+
+	return cmd
+}
+
 var _ = strconv.Itoa(0)
 
 func CmdFixedDepositByAcct() *cobra.Command {

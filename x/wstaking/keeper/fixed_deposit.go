@@ -176,3 +176,15 @@ func (k Keeper) GetFixedDepositTotalAmount(
 	k.cdc.MustUnmarshal(b, &val)
 	return val, true
 }
+
+func (k Keeper) SetFixedDepositSctPromptIndex(ctx sdk.Context, fixDepositId uint64) {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.FixedDepositSctPromptKey))
+	store.Set(GetFixedDepositIDBytes(fixDepositId), []byte{'1'})
+}
+
+// GetFixedDeposit returns a fixedDeposit from its id
+func (k Keeper) GetFixedDepositSctPromptIndex(ctx sdk.Context, fixDepositId uint64) bool {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.FixedDepositSctPromptKey))
+	b := store.Get(GetFixedDepositIDBytes(fixDepositId))
+	return b != nil
+}
