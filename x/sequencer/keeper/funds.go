@@ -9,8 +9,8 @@ import (
 )
 
 func validBondDenom(c sdk.Coin) error {
-	if c.Denom != commontypes.DYMCoin.Denom {
-		return errorsmod.Wrapf(types.ErrInvalidDenom, "expect: %s", commontypes.DYMCoin.Denom)
+	if c.Denom != commontypes.MECCoin.Denom {
+		return errorsmod.Wrapf(types.ErrInvalidDenom, "expect: %s", commontypes.MECCoin.Denom)
 	}
 	return nil
 }

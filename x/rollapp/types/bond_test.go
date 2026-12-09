@@ -17,8 +17,8 @@ func TestIsUpdateMinSeqBond(t *testing.T) {
 		coin *sdk.Coin
 		want bool
 	}{
-		{"valid coin", uptr.To(sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(100))), true},
-		{"zero amount", uptr.To(sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(0))), false},
+		{"valid coin", uptr.To(sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(100))), true},
+		{"zero amount", uptr.To(sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(0))), false},
 		{"wrong denom", uptr.To(sdk.NewCoin("wrongdenom", math.NewInt(100))), false},
 		{"empty denom", uptr.To(sdk.Coin{Denom: "", Amount: math.NewInt(100)}), false},
 		{"zero type", &sdk.Coin{}, false},
@@ -39,8 +39,8 @@ func TestValidateBasicMinSeqBond(t *testing.T) {
 		coin    sdk.Coin
 		wantErr bool
 	}{
-		{"valid coin", sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(100)), false},
-		{"zero amount", sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(0)), true},
+		{"valid coin", sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(100)), false},
+		{"zero amount", sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(0)), true},
 		{"wrong denom", sdk.NewCoin("wrongdenom", math.NewInt(100)), true},
 		{"empty denom", sdk.Coin{Denom: "", Amount: math.NewInt(100)}, true},
 		{"zero type", sdk.Coin{}, true},
@@ -64,12 +64,12 @@ func TestValidateBasicMinSeqBondCoins(t *testing.T) {
 		coins   sdk.Coins
 		wantErr bool
 	}{
-		{"valid coins", sdk.NewCoins(sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(100))), false},
-		{"zero amount", sdk.NewCoins(sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(0))), true},
+		{"valid coins", sdk.NewCoins(sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(100))), false},
+		{"zero amount", sdk.NewCoins(sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(0))), true},
 		{"wrong denom", sdk.NewCoins(sdk.NewCoin("wrongdenom", math.NewInt(100))), true},
 		{"empty denom", sdk.Coins{sdk.Coin{Denom: "", Amount: math.NewInt(100)}}, true},
 		{"multiple coins", sdk.NewCoins(
-			sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(100)),
+			sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(100)),
 			sdk.NewCoin("anotherdenom", math.NewInt(50)),
 		), true},
 		{"zero type", sdk.Coins{}, true},

@@ -20,8 +20,8 @@ import (
 )
 
 var (
-	DefaultAppRegistrationFee         = commontypes.Dym(math.NewInt(1))
-	DefaultMinSequencerBondGlobalCoin = commontypes.Dym(math.NewInt(100))
+	DefaultAppRegistrationFee         = commontypes.Mec(math.NewInt(1))
+	DefaultMinSequencerBondGlobalCoin = commontypes.Mec(math.NewInt(100))
 )
 
 const (

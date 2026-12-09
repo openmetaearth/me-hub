@@ -76,7 +76,7 @@ func CmdCreateRollapp() *cobra.Command {
 				clientCtx.GetFromAddress().String(),
 				argRollappId,
 				initSequencer,
-				commontypes.ADym(minSeqBond),
+				commontypes.AMec(minSeqBond),
 				alias,
 				types.Rollapp_VMType(vmType),
 				metadata,

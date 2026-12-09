@@ -42,13 +42,13 @@ func CmdUpdateRollapp() *cobra.Command {
 				return err
 			}
 
-			var minSeqBondDym *sdk.Coin
+			var minSeqBondCoin *sdk.Coin
 			if minSeqBondS != "" {
 				minSeqBond, ok := math.NewIntFromString(minSeqBondS)
 				if !ok {
 					return fmt.Errorf("invalid min sequencer bond: %s", minSeqBondS)
 				}
-				minSeqBondDym = uptr.To(commontypes.ADym(minSeqBond))
+				minSeqBondCoin = uptr.To(commontypes.AMec(minSeqBond))
 			}
 
 			genesisInfo, err := parseGenesisInfo(cmd)
@@ -70,7 +70,7 @@ func CmdUpdateRollapp() *cobra.Command {
 				clientCtx.GetFromAddress().String(),
 				argRollappId,
 				initSequencer,
-				minSeqBondDym,
+				minSeqBondCoin,
 				metadata,
 				genesisInfo,
 			)

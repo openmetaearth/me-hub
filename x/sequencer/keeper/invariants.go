@@ -139,7 +139,7 @@ func InvariantTokens(k Keeper) uinv.Func {
 			return err
 		}
 
-		total := sdk.NewCoin(commontypes.DYMCoin.Denom, math.ZeroInt())
+		total := sdk.NewCoin(commontypes.MECCoin.Denom, math.ZeroInt())
 		for _, seq := range k.AllSequencers(ctx) {
 			total = total.Add(seq.TokensCoin())
 		}

@@ -28,7 +28,7 @@ func ValidateBasicMinSeqBondCoins(c sdk.Coins) error {
 	if !c.IsAllPositive() {
 		return gerrc.ErrInvalidArgument.Wrap("non positive")
 	}
-	if c[0].Denom != commontypes.DYMCoin.Denom {
+	if c[0].Denom != commontypes.MECCoin.Denom {
 		return gerrc.ErrInvalidArgument.Wrap("denom")
 	}
 	return nil

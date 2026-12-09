@@ -21,6 +21,6 @@ func (k Keeper) NewSequencer(ctx sdk.Context, rollapp string) *types.Sequencer {
 	return &types.Sequencer{
 		RollappId: rollapp,
 		// DO NOT USE NEW COINS! IT WILL REMOVE ZERO COIN
-		Tokens: sdk.Coins{sdk.NewCoin(commontypes.DYMCoin.Denom, math.NewInt(0))},
+		Tokens: sdk.Coins{sdk.NewCoin(commontypes.MECCoin.Denom, math.NewInt(0))},
 	}
 }

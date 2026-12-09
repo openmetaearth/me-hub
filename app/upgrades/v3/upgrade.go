@@ -173,9 +173,6 @@ func migrateSequencerParams(ctx sdk.Context, keepers *upgrades.UpgradeKeepers) l
 	// Proto schema changed completely (min_bond/unbonding_time → notice_period + liveness/dishonor).
 	// Start from defaults, then preserve unbonding_time as notice_period when present.
 	p := sequencertypes.DefaultParams()
-	if old.UnbondingTime > 0 {
-		p.NoticePeriod = old.UnbondingTime
-	}
 	keepers.SequencerKeeper.SetParams(ctx, p)
 	return old
 }

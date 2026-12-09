@@ -8,27 +8,28 @@ import (
 )
 
 var (
-	// ADYM represents 1 ADYM.
-	ADYM = math.NewInt(1)
-	// DYM represents 1 DYM. Equals to 10^18 ADYM.
-	DYM = math.NewIntWithDecimal(1, 18)
-	// DYMCoin is 1 DYM coin.
-	DYMCoin = sdk.NewCoin(params.BaseDenom, DYM)
+	// AMEC represents one unit of the base denomination.
+	AMEC = math.NewInt(1)
+	// MEC preserves the legacy amount of 10^18 base units used by module defaults.
+	// For display-denom conversion, use params.BaseDenomUnit instead.
+	MEC = math.NewIntWithDecimal(1, 18)
+	// MECCoin is the legacy MEC amount expressed in the base denomination.
+	MECCoin = sdk.NewCoin(params.BaseDenom, MEC)
 )
 
-// return DYM
-func Dym(nDym math.Int) sdk.Coin {
-	ret := DYMCoin
-	ret.Amount = ret.Amount.Mul(nDym)
+// Mec returns n times MECCoin.
+func Mec(n math.Int) sdk.Coin {
+	ret := MECCoin
+	ret.Amount = ret.Amount.Mul(n)
 	return ret
 }
 
-// return DYM
-func DymUint64(nDym uint64) sdk.Coin {
-	return Dym(math.NewIntFromUint64(nDym))
+// MecUint64 returns n times MECCoin.
+func MecUint64(n uint64) sdk.Coin {
+	return Mec(math.NewIntFromUint64(n))
 }
 
-// return ADYM
-func ADym(nAdym math.Int) sdk.Coin {
-	return sdk.NewCoin(params.BaseDenom, nAdym)
+// AMec returns a coin with n base-denom units.
+func AMec(n math.Int) sdk.Coin {
+	return sdk.NewCoin(params.BaseDenom, n)
 }
