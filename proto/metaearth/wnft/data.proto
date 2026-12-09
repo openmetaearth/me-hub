@@ -19,3 +19,19 @@ message ClassMetadata {
 
   string creator = 1;
 }
+
+// FixedDepositNftStatus records whether the associated deposit has been
+// redeemed.
+enum FixedDepositNftStatus {
+  UNSPECIFIED = 0;
+  UNREDEEMED = 1;
+  REDEEMED = 2;
+}
+
+// FixedDepositNftData contains immutable deposit links and the redemption
+// state.
+message FixedDepositNftData {
+  uint64 fixed_deposit_id = 1;
+  string settlement_region_id = 2;
+  FixedDepositNftStatus status = 3;
+}

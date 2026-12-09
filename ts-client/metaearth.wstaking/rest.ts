@@ -582,6 +582,21 @@ export interface WstakingQueryFixedDepositTotalAmountResponse {
   amount?: V1Beta1Coin;
 }
 
+export enum WnftFixedDepositNftStatus {
+  UNSPECIFIED = "UNSPECIFIED",
+  UNREDEEMED = "UNREDEEMED",
+  REDEEMED = "REDEEMED",
+}
+
+export interface WstakingQueryFixedDepositByTokenIdResponse {
+  nft?: { class_id?: string; id?: string; uri?: string; uri_hash?: string; data?: ProtobufAny };
+  owner?: string;
+  status?: WnftFixedDepositNftStatus;
+  /** @format uint64 */
+  fixed_deposit_id?: string;
+  fixed_deposit?: MetaearthwstakingFixedDeposit;
+}
+
 export interface WstakingQueryGetFixedDepositResponse {
   FixedDeposit?: MetaearthwstakingFixedDeposit;
 }
@@ -911,6 +926,15 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
       path: `/metaearth/wstaking/fixed_deposit/${id}`,
       method: "GET",
       query: query,
+      format: "json",
+      ...params,
+    });
+
+  /** Queries the receipt and its outstanding deposit by token ID. */
+  queryFixedDepositByTokenId = (tokenId: string, params: RequestParams = {}) =>
+    this.request<WstakingQueryFixedDepositByTokenIdResponse, RpcStatus>({
+      path: `/metaearth/wstaking/fixed_deposit_by_token_id/${encodeURIComponent(tokenId)}`,
+      method: "GET",
       format: "json",
       ...params,
     });

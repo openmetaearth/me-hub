@@ -21,6 +21,7 @@ import { MsgWithdrawDelegatorReward } from "./types/metaearth/wstaking/tx";
 import { MsgNewFixedDepositCfg } from "./types/metaearth/wstaking/tx";
 import { MsgSetFixedDepositCfgRate } from "./types/metaearth/wstaking/tx";
 import { MsgDoFixedDeposit } from "./types/metaearth/wstaking/tx";
+import { MsgDoFixedDepositNft, MsgBindFixedDepositNft } from "./types/metaearth/wstaking/tx";
 import { MsgReviewRecord } from "./types/metaearth/wstaking/tx";
 import { MsgTransferRegion } from "./types/metaearth/wstaking/tx";
 
@@ -43,7 +44,7 @@ import { MsgFixedDepositCfg as typeMsgFixedDepositCfg} from "./types"
 import { MsgFixedDepositCfgResp as typeMsgFixedDepositCfgResp} from "./types"
 import { Height as typeHeight} from "./types"
 
-export { MsgWithdrawFromGlobalDaoFeePool, MsgNewRecord, MsgIbcTransferFromRegionTreasure, MsgNewRegion, MsgUnstake, MsgSetFixedDepositCfgStatus, MsgWithdrawFixedDeposit, MsgRemoveRegion, MsgRemoveFixedDepositCfg, MsgStake, MsgWithdrawDelegatorReward, MsgNewFixedDepositCfg, MsgSetFixedDepositCfgRate, MsgDoFixedDeposit, MsgReviewRecord, MsgTransferRegion };
+export { MsgWithdrawFromGlobalDaoFeePool, MsgNewRecord, MsgIbcTransferFromRegionTreasure, MsgNewRegion, MsgUnstake, MsgSetFixedDepositCfgStatus, MsgWithdrawFixedDeposit, MsgRemoveRegion, MsgRemoveFixedDepositCfg, MsgStake, MsgWithdrawDelegatorReward, MsgNewFixedDepositCfg, MsgSetFixedDepositCfgRate, MsgDoFixedDeposit, MsgDoFixedDepositNft, MsgBindFixedDepositNft, MsgReviewRecord, MsgTransferRegion };
 
 type sendMsgWithdrawFromGlobalDaoFeePoolParams = {
   value: MsgWithdrawFromGlobalDaoFeePool,
@@ -129,6 +130,18 @@ type sendMsgDoFixedDepositParams = {
   memo?: string
 };
 
+type sendMsgDoFixedDepositNftParams = {
+  value: MsgDoFixedDepositNft,
+  fee?: StdFee,
+  memo?: string
+};
+
+type sendMsgBindFixedDepositNftParams = {
+  value: MsgBindFixedDepositNft,
+  fee?: StdFee,
+  memo?: string
+};
+
 type sendMsgReviewRecordParams = {
   value: MsgReviewRecord,
   fee?: StdFee,
@@ -196,6 +209,14 @@ type msgSetFixedDepositCfgRateParams = {
 
 type msgDoFixedDepositParams = {
   value: MsgDoFixedDeposit,
+};
+
+type msgDoFixedDepositNftParams = {
+  value: MsgDoFixedDepositNft,
+};
+
+type msgBindFixedDepositNftParams = {
+  value: MsgBindFixedDepositNft,
 };
 
 type msgReviewRecordParams = {
@@ -431,6 +452,34 @@ export const txClient = ({ signer, prefix, addr }: TxClientOptions = { addr: "ht
 				throw new Error('TxClient:sendMsgDoFixedDeposit: Could not broadcast Tx: '+ e.message)
 			}
 		},
+
+		async sendMsgDoFixedDepositNft({ value, fee, memo }: sendMsgDoFixedDepositNftParams): Promise<DeliverTxResponse> {
+			if (!signer) {
+					throw new Error('TxClient:sendMsgDoFixedDepositNft: Unable to sign Tx. Signer is not present.')
+			}
+			try {
+				const { address } = (await signer.getAccounts())[0];
+				const signingClient = await SigningStargateClient.connectWithSigner(addr,signer,{registry, prefix});
+				let msg = this.msgDoFixedDepositNft({ value: MsgDoFixedDepositNft.fromPartial(value) })
+				return await signingClient.signAndBroadcast(address, [msg], fee ? fee : defaultFee, memo)
+			} catch (e: any) {
+				throw new Error('TxClient:sendMsgDoFixedDepositNft: Could not broadcast Tx: '+ e.message)
+			}
+		},
+
+		async sendMsgBindFixedDepositNft({ value, fee, memo }: sendMsgBindFixedDepositNftParams): Promise<DeliverTxResponse> {
+			if (!signer) {
+					throw new Error('TxClient:sendMsgBindFixedDepositNft: Unable to sign Tx. Signer is not present.')
+			}
+			try {
+				const { address } = (await signer.getAccounts())[0];
+				const signingClient = await SigningStargateClient.connectWithSigner(addr,signer,{registry, prefix});
+				let msg = this.msgBindFixedDepositNft({ value: MsgBindFixedDepositNft.fromPartial(value) })
+				return await signingClient.signAndBroadcast(address, [msg], fee ? fee : defaultFee, memo)
+			} catch (e: any) {
+				throw new Error('TxClient:sendMsgBindFixedDepositNft: Could not broadcast Tx: '+ e.message)
+			}
+		},
 		
 		async sendMsgReviewRecord({ value, fee, memo }: sendMsgReviewRecordParams): Promise<DeliverTxResponse> {
 			if (!signer) {
@@ -570,6 +619,22 @@ export const txClient = ({ signer, prefix, addr }: TxClientOptions = { addr: "ht
 				return { typeUrl: "/metaearth.wstaking.MsgDoFixedDeposit", value: MsgDoFixedDeposit.fromPartial( value ) }  
 			} catch (e: any) {
 				throw new Error('TxClient:MsgDoFixedDeposit: Could not create message: ' + e.message)
+			}
+		},
+
+		msgDoFixedDepositNft({ value }: msgDoFixedDepositNftParams): EncodeObject {
+			try {
+				return { typeUrl: "/metaearth.wstaking.MsgDoFixedDepositNft", value: MsgDoFixedDepositNft.fromPartial( value ) }
+			} catch (e: any) {
+				throw new Error('TxClient:MsgDoFixedDepositNft: Could not create message: ' + e.message)
+			}
+		},
+
+		msgBindFixedDepositNft({ value }: msgBindFixedDepositNftParams): EncodeObject {
+			try {
+				return { typeUrl: "/metaearth.wstaking.MsgBindFixedDepositNft", value: MsgBindFixedDepositNft.fromPartial( value ) }
+			} catch (e: any) {
+				throw new Error('TxClient:MsgBindFixedDepositNft: Could not create message: ' + e.message)
 			}
 		},
 		

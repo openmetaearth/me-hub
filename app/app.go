@@ -55,6 +55,7 @@ import (
 	"github.com/openmetaearth/me-hub/app/upgrades" //nolint:revive
 	"github.com/openmetaearth/me-hub/app/upgrades/v3"
 	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
+	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	"github.com/openmetaearth/me-hub/docs"
 	metypes "github.com/openmetaearth/me-hub/types"
 	gravitykeeper "github.com/openmetaearth/me-hub/x/gravity/keeper"
@@ -78,6 +79,7 @@ var (
 		v3.Upgrade,
 		v3rc2.Upgrade,
 		v3rc2.LegacyTimeUpgrade,
+		v3rc3.Upgrade,
 	}
 )
 
@@ -429,6 +431,7 @@ func (app *App) setupUpgradeHandler(upgrade upgrades.Upgrade) {
 		app.mm,
 		app.configurator,
 		&upgrades.UpgradeKeepers{
+			WNFTKeeper:        app.WNFTKeeper,
 			AccountKeeper:     &app.AccountKeeper,
 			GovKeeper:         app.GovKeeper,
 			RollappKeeper:     app.RollappKeeper,

@@ -7,7 +7,8 @@ import "metaearth/wupgrade/tx.proto";
 option go_package = "github.com/openmetaearth/me-hub/x/wupgrade/types";
 
 service Query {
-  // Empty after conversion; query x/upgrade CurrentPlan for the resolved height.
+  // Empty after conversion; query x/upgrade CurrentPlan for the resolved
+  // height.
   rpc PendingTimeUpgrade(QueryPendingTimeUpgradeRequest) returns (QueryPendingTimeUpgradeResponse) {
     option (google.api.http).get = "/metaearth/wupgrade/pending";
   }

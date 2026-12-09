@@ -61,6 +61,8 @@ func NewTxCmd() *cobra.Command {
 		NewUndelegateCmd(),
 		NewFixedDepositCmd(),
 		NewFixedDepositForSctPromptCmd(),
+		NewFixedDepositNftCmd(),
+		NewBindFixedDepositNftCmd(),
 		NewFixedWithdrawCmd(),
 		CmdRemoveFixedDepositCfg(),
 		CmdSetFixedDepositCfgStatus(),

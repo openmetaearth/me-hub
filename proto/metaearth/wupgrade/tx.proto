@@ -17,7 +17,10 @@ service Msg {
 
 message TimeUpgradePlan {
   string name = 1;
-  google.protobuf.Timestamp target_time = 2 [(gogoproto.stdtime) = true, (gogoproto.nullable) = false];
+  google.protobuf.Timestamp target_time = 2 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false
+  ];
   string info = 3;
 }
 
@@ -34,7 +37,8 @@ message MsgCancelTimeUpgrade {
   option (cosmos.msg.v1.signer) = "authority";
 
   string authority = 1;
-  // Require the expected name so stale proposals cannot cancel a different plan.
+  // Require the expected name so stale proposals cannot cancel a different
+  // plan.
   string name = 2;
 }
 

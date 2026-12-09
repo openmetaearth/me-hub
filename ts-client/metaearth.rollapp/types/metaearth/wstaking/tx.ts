@@ -182,6 +182,34 @@ export interface MsgDoFixedDepositResponse {
   id: number;
 }
 
+/** FixedDepositNftInfo contains user-provided URI metadata; financial links are assigned by the chain. */
+export interface FixedDepositNftInfo {
+  uri: string;
+  uriHash: string;
+}
+
+export interface MsgDoFixedDepositNft {
+  account: string;
+  principal: Coin | undefined;
+  term: number;
+  nftInfo: FixedDepositNftInfo | undefined;
+}
+
+export interface MsgDoFixedDepositNftResponse {
+  id: number;
+  tokenId: string;
+}
+
+export interface MsgBindFixedDepositNft {
+  account: string;
+  fixedDepositId: number;
+  nftInfo: FixedDepositNftInfo | undefined;
+}
+
+export interface MsgBindFixedDepositNftResponse {
+  tokenId: string;
+}
+
 export interface MsgWithdrawFixedDeposit {
   account: string;
   id: number;
@@ -2533,6 +2561,450 @@ export const MsgDoFixedDepositResponse: MessageFns<MsgDoFixedDepositResponse> = 
   },
 };
 
+function createBaseFixedDepositNftInfo(): FixedDepositNftInfo {
+  return { uri: "", uriHash: "" };
+}
+
+export const FixedDepositNftInfo: MessageFns<FixedDepositNftInfo> = {
+  encode(message: FixedDepositNftInfo, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.uri !== "") {
+      writer.uint32(10).string(message.uri);
+    }
+    if (message.uriHash !== "") {
+      writer.uint32(18).string(message.uriHash);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FixedDepositNftInfo {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseFixedDepositNftInfo();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.uri = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.uriHash = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): FixedDepositNftInfo {
+    return {
+      uri: isSet(object.uri) ? globalThis.String(object.uri) : "",
+      uriHash: isSet(object.uriHash)
+        ? globalThis.String(object.uriHash)
+        : isSet(object.uri_hash)
+        ? globalThis.String(object.uri_hash)
+        : "",
+    };
+  },
+
+  toJSON(message: FixedDepositNftInfo): unknown {
+    const obj: any = {};
+    if (message.uri !== "") {
+      obj.uri = message.uri;
+    }
+    if (message.uriHash !== "") {
+      obj.uriHash = message.uriHash;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<FixedDepositNftInfo>, I>>(base?: I): FixedDepositNftInfo {
+    return FixedDepositNftInfo.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<FixedDepositNftInfo>, I>>(object: I): FixedDepositNftInfo {
+    const message = createBaseFixedDepositNftInfo();
+    message.uri = object.uri ?? "";
+    message.uriHash = object.uriHash ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgDoFixedDepositNft(): MsgDoFixedDepositNft {
+  return { account: "", principal: undefined, term: 0, nftInfo: undefined };
+}
+
+export const MsgDoFixedDepositNft: MessageFns<MsgDoFixedDepositNft> = {
+  encode(message: MsgDoFixedDepositNft, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.account !== "") {
+      writer.uint32(10).string(message.account);
+    }
+    if (message.principal !== undefined) {
+      Coin.encode(message.principal, writer.uint32(18).fork()).join();
+    }
+    if (message.term !== 0) {
+      writer.uint32(24).int64(message.term);
+    }
+    if (message.nftInfo !== undefined) {
+      FixedDepositNftInfo.encode(message.nftInfo, writer.uint32(34).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgDoFixedDepositNft {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgDoFixedDepositNft();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.account = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.principal = Coin.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.term = longToNumber(reader.int64());
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.nftInfo = FixedDepositNftInfo.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgDoFixedDepositNft {
+    return {
+      account: isSet(object.account) ? globalThis.String(object.account) : "",
+      principal: isSet(object.principal) ? Coin.fromJSON(object.principal) : undefined,
+      term: isSet(object.term) ? globalThis.Number(object.term) : 0,
+      nftInfo: isSet(object.nftInfo)
+        ? FixedDepositNftInfo.fromJSON(object.nftInfo)
+        : isSet(object.nft_info)
+        ? FixedDepositNftInfo.fromJSON(object.nft_info)
+        : undefined,
+    };
+  },
+
+  toJSON(message: MsgDoFixedDepositNft): unknown {
+    const obj: any = {};
+    if (message.account !== "") {
+      obj.account = message.account;
+    }
+    if (message.principal !== undefined) {
+      obj.principal = Coin.toJSON(message.principal);
+    }
+    if (message.term !== 0) {
+      obj.term = Math.round(message.term);
+    }
+    if (message.nftInfo !== undefined) {
+      obj.nftInfo = FixedDepositNftInfo.toJSON(message.nftInfo);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgDoFixedDepositNft>, I>>(base?: I): MsgDoFixedDepositNft {
+    return MsgDoFixedDepositNft.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgDoFixedDepositNft>, I>>(object: I): MsgDoFixedDepositNft {
+    const message = createBaseMsgDoFixedDepositNft();
+    message.account = object.account ?? "";
+    message.principal = (object.principal !== undefined && object.principal !== null)
+      ? Coin.fromPartial(object.principal)
+      : undefined;
+    message.term = object.term ?? 0;
+    message.nftInfo = (object.nftInfo !== undefined && object.nftInfo !== null)
+      ? FixedDepositNftInfo.fromPartial(object.nftInfo)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseMsgDoFixedDepositNftResponse(): MsgDoFixedDepositNftResponse {
+  return { id: 0, tokenId: "" };
+}
+
+export const MsgDoFixedDepositNftResponse: MessageFns<MsgDoFixedDepositNftResponse> = {
+  encode(message: MsgDoFixedDepositNftResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).uint64(message.id);
+    }
+    if (message.tokenId !== "") {
+      writer.uint32(18).string(message.tokenId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgDoFixedDepositNftResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgDoFixedDepositNftResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.uint64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.tokenId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgDoFixedDepositNftResponse {
+    return {
+      id: isSet(object.id) ? globalThis.Number(object.id) : 0,
+      tokenId: isSet(object.tokenId)
+        ? globalThis.String(object.tokenId)
+        : isSet(object.token_id)
+        ? globalThis.String(object.token_id)
+        : "",
+    };
+  },
+
+  toJSON(message: MsgDoFixedDepositNftResponse): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    if (message.tokenId !== "") {
+      obj.tokenId = message.tokenId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgDoFixedDepositNftResponse>, I>>(base?: I): MsgDoFixedDepositNftResponse {
+    return MsgDoFixedDepositNftResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgDoFixedDepositNftResponse>, I>>(object: I): MsgDoFixedDepositNftResponse {
+    const message = createBaseMsgDoFixedDepositNftResponse();
+    message.id = object.id ?? 0;
+    message.tokenId = object.tokenId ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgBindFixedDepositNft(): MsgBindFixedDepositNft {
+  return { account: "", fixedDepositId: 0, nftInfo: undefined };
+}
+
+export const MsgBindFixedDepositNft: MessageFns<MsgBindFixedDepositNft> = {
+  encode(message: MsgBindFixedDepositNft, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.account !== "") {
+      writer.uint32(10).string(message.account);
+    }
+    if (message.fixedDepositId !== 0) {
+      writer.uint32(16).uint64(message.fixedDepositId);
+    }
+    if (message.nftInfo !== undefined) {
+      FixedDepositNftInfo.encode(message.nftInfo, writer.uint32(26).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgBindFixedDepositNft {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgBindFixedDepositNft();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.account = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.fixedDepositId = longToNumber(reader.uint64());
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.nftInfo = FixedDepositNftInfo.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgBindFixedDepositNft {
+    return {
+      account: isSet(object.account) ? globalThis.String(object.account) : "",
+      fixedDepositId: isSet(object.fixedDepositId)
+        ? globalThis.Number(object.fixedDepositId)
+        : isSet(object.fixed_deposit_id)
+        ? globalThis.Number(object.fixed_deposit_id)
+        : 0,
+      nftInfo: isSet(object.nftInfo)
+        ? FixedDepositNftInfo.fromJSON(object.nftInfo)
+        : isSet(object.nft_info)
+        ? FixedDepositNftInfo.fromJSON(object.nft_info)
+        : undefined,
+    };
+  },
+
+  toJSON(message: MsgBindFixedDepositNft): unknown {
+    const obj: any = {};
+    if (message.account !== "") {
+      obj.account = message.account;
+    }
+    if (message.fixedDepositId !== 0) {
+      obj.fixedDepositId = Math.round(message.fixedDepositId);
+    }
+    if (message.nftInfo !== undefined) {
+      obj.nftInfo = FixedDepositNftInfo.toJSON(message.nftInfo);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgBindFixedDepositNft>, I>>(base?: I): MsgBindFixedDepositNft {
+    return MsgBindFixedDepositNft.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgBindFixedDepositNft>, I>>(object: I): MsgBindFixedDepositNft {
+    const message = createBaseMsgBindFixedDepositNft();
+    message.account = object.account ?? "";
+    message.fixedDepositId = object.fixedDepositId ?? 0;
+    message.nftInfo = (object.nftInfo !== undefined && object.nftInfo !== null)
+      ? FixedDepositNftInfo.fromPartial(object.nftInfo)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseMsgBindFixedDepositNftResponse(): MsgBindFixedDepositNftResponse {
+  return { tokenId: "" };
+}
+
+export const MsgBindFixedDepositNftResponse: MessageFns<MsgBindFixedDepositNftResponse> = {
+  encode(message: MsgBindFixedDepositNftResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.tokenId !== "") {
+      writer.uint32(10).string(message.tokenId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgBindFixedDepositNftResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgBindFixedDepositNftResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.tokenId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgBindFixedDepositNftResponse {
+    return {
+      tokenId: isSet(object.tokenId)
+        ? globalThis.String(object.tokenId)
+        : isSet(object.token_id)
+        ? globalThis.String(object.token_id)
+        : "",
+    };
+  },
+
+  toJSON(message: MsgBindFixedDepositNftResponse): unknown {
+    const obj: any = {};
+    if (message.tokenId !== "") {
+      obj.tokenId = message.tokenId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgBindFixedDepositNftResponse>, I>>(base?: I): MsgBindFixedDepositNftResponse {
+    return MsgBindFixedDepositNftResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgBindFixedDepositNftResponse>, I>>(
+    object: I,
+  ): MsgBindFixedDepositNftResponse {
+    const message = createBaseMsgBindFixedDepositNftResponse();
+    message.tokenId = object.tokenId ?? "";
+    return message;
+  },
+};
+
 function createBaseMsgWithdrawFixedDeposit(): MsgWithdrawFixedDeposit {
   return { account: "", id: 0 };
 }
@@ -4170,6 +4642,8 @@ export interface Msg {
   SetFixedDepositCfgStatus(request: MsgSetFixedDepositCfgStatus): Promise<MsgSetFixedDepositCfgStatusResp>;
   SetFixedDepositCfgRate(request: MsgSetFixedDepositCfgRate): Promise<MsgSetFixedDepositCfgRateResp>;
   DoFixedDeposit(request: MsgDoFixedDeposit): Promise<MsgDoFixedDepositResponse>;
+  DoFixedDepositNft(request: MsgDoFixedDepositNft): Promise<MsgDoFixedDepositNftResponse>;
+  BindFixedDepositNft(request: MsgBindFixedDepositNft): Promise<MsgBindFixedDepositNftResponse>;
   WithdrawFixedDeposit(request: MsgWithdrawFixedDeposit): Promise<MsgWithdrawFixedDepositResponse>;
   RemoveFixedDepositCfg(request: MsgRemoveFixedDepositCfg): Promise<MsgRemoveFixedDepositCfgResp>;
   WithdrawFromRegion(request: MsgWithdrawFromRegion): Promise<MsgWithdrawFromRegionResp>;
@@ -4203,6 +4677,8 @@ export class MsgClientImpl implements Msg {
     this.SetFixedDepositCfgStatus = this.SetFixedDepositCfgStatus.bind(this);
     this.SetFixedDepositCfgRate = this.SetFixedDepositCfgRate.bind(this);
     this.DoFixedDeposit = this.DoFixedDeposit.bind(this);
+    this.DoFixedDepositNft = this.DoFixedDepositNft.bind(this);
+    this.BindFixedDepositNft = this.BindFixedDepositNft.bind(this);
     this.WithdrawFixedDeposit = this.WithdrawFixedDeposit.bind(this);
     this.RemoveFixedDepositCfg = this.RemoveFixedDepositCfg.bind(this);
     this.WithdrawFromRegion = this.WithdrawFromRegion.bind(this);
@@ -4274,6 +4750,18 @@ export class MsgClientImpl implements Msg {
     const data = MsgDoFixedDeposit.encode(request).finish();
     const promise = this.rpc.request(this.service, "DoFixedDeposit", data);
     return promise.then((data) => MsgDoFixedDepositResponse.decode(new BinaryReader(data)));
+  }
+
+  DoFixedDepositNft(request: MsgDoFixedDepositNft): Promise<MsgDoFixedDepositNftResponse> {
+    const data = MsgDoFixedDepositNft.encode(request).finish();
+    const promise = this.rpc.request(this.service, "DoFixedDepositNft", data);
+    return promise.then((data) => MsgDoFixedDepositNftResponse.decode(new BinaryReader(data)));
+  }
+
+  BindFixedDepositNft(request: MsgBindFixedDepositNft): Promise<MsgBindFixedDepositNftResponse> {
+    const data = MsgBindFixedDepositNft.encode(request).finish();
+    const promise = this.rpc.request(this.service, "BindFixedDepositNft", data);
+    return promise.then((data) => MsgBindFixedDepositNftResponse.decode(new BinaryReader(data)));
   }
 
   WithdrawFixedDeposit(request: MsgWithdrawFixedDeposit): Promise<MsgWithdrawFixedDepositResponse> {

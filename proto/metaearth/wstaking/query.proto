@@ -4,6 +4,7 @@ package metaearth.wstaking;
 import "amino/amino.proto";
 import "cosmos/base/query/v1beta1/pagination.proto";
 import "cosmos/base/v1beta1/coin.proto";
+import "cosmos/nft/v1beta1/nft.proto";
 import "cosmos/query/v1/query.proto";
 import "cosmos/staking/v1beta1/query.proto";
 import "cosmos/staking/v1beta1/staking.proto";
@@ -11,6 +12,7 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
+import "metaearth/wnft/data.proto";
 import "metaearth/wstaking/fixed_deposit.proto";
 import "metaearth/wstaking/record.proto";
 import "metaearth/wstaking/region.proto";
@@ -58,6 +60,10 @@ service Query {
   }
   rpc FixedDepositAll(QueryAllFixedDepositRequest) returns (QueryAllFixedDepositResponse) {
     option (google.api.http).get = "/metaearth/wstaking/fixed_deposit";
+  }
+
+  rpc FixedDepositByTokenId(QueryFixedDepositByTokenIdRequest) returns (QueryFixedDepositByTokenIdResponse) {
+    option (google.api.http).get = "/metaearth/wstaking/fixed_deposit_by_token_id/{token_id}";
   }
 
   rpc FixedDepositCfg(QueryFixedDepositCfgRequest) returns (QueryFixedDepositCfgResponse) {
@@ -173,6 +179,19 @@ message QueryGetFixedDepositRequest {
 
 message QueryGetFixedDepositResponse {
   FixedDeposit FixedDeposit = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryFixedDepositByTokenIdRequest {
+  string token_id = 1;
+}
+
+message QueryFixedDepositByTokenIdResponse {
+  cosmos.nft.v1beta1.NFT nft = 1;
+  string owner = 2;
+  metaearth.wnft.FixedDepositNftStatus status = 3;
+  uint64 fixed_deposit_id = 4;
+  // Absent after redemption; the NFT itself remains transferable.
+  FixedDeposit fixed_deposit = 5;
 }
 
 message QueryAllFixedDepositRequest {

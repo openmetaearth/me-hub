@@ -26,8 +26,10 @@ const regiongov = require("../metaearth.regiongov/types/metaearth/regiongov/tx.t
 const { msgTypes: regiongovTypes, registry: regiongovRegistry } = require("../metaearth.regiongov/registry.ts");
 const kyc = require("../metaearth.kyc/types/metaearth/kyc/tx.ts");
 const { msgTypes: kycTypes } = require("../metaearth.kyc/registry.ts");
+const wstaking = require("../metaearth.wstaking/types/metaearth/wstaking/tx.ts");
+const { msgTypes: wstakingTypes } = require("../metaearth.wstaking/registry.ts");
 const root = require("../index.ts");
-const registry = new Registry([...kycTypes, ...regiongovTypes]);
+const registry = new Registry([...kycTypes, ...regiongovTypes, ...wstakingTypes]);
 
 // Non-default scalars, repeated values, nested messages and decimal coin
 // amounts ensure this is not merely an empty-message compatibility check.
@@ -113,6 +115,28 @@ checkMessage("/metaearth.kyc.MsgCreateSBT", kyc.MsgCreateSBT, {
   data: Uint8Array.from([0, 1, 127, 128, 255]),
 });
 
+checkMessage("/metaearth.wstaking.MsgDoFixedDepositNft", wstaking.MsgDoFixedDepositNft, {
+  account: "me1depositor", principal: { denom: "umec", amount: "100000000" }, term: 30,
+  nftInfo: { uri: "ipfs://receipt", uriHash: "hash" },
+});
+for (const fixedDepositId of [0, 4294967305]) {
+  checkMessage("/metaearth.wstaking.MsgBindFixedDepositNft", wstaking.MsgBindFixedDepositNft, {
+    account: "me1owner", fixedDepositId, nftInfo: { uri: "ipfs://receipt" },
+  });
+}
+const receipt = require("../metaearth.wstaking/types/metaearth/wnft/data.ts");
+const receiptQuery = require("../metaearth.wstaking/types/metaearth/wstaking/query.ts");
+for (const status of [1, 2]) {
+  const data = receipt.FixedDepositNftData.fromPartial({ fixedDepositId: 0, settlementRegionId: "usa", status });
+  assert.deepEqual(receipt.FixedDepositNftData.decode(receipt.FixedDepositNftData.encode(data).finish()), data);
+  const response = receiptQuery.QueryFixedDepositByTokenIdResponse.fromPartial({
+    nft: { classId: "fixed-deposit-certificate", id: "fd-0", uri: "ipfs://receipt", data: { typeUrl: "/metaearth.wnft.FixedDepositNftData", value: receipt.FixedDepositNftData.encode(data).finish() } },
+    owner: "me1holder", fixedDepositId: 0, status,
+    fixedDeposit: status === 1 ? { id: 0, account: "fd-0", term: 30 } : undefined,
+  });
+  assert.deepEqual(receiptQuery.QueryFixedDepositByTokenIdResponse.decode(receiptQuery.QueryFixedDepositByTokenIdResponse.encode(response).finish()), response);
+}
+
 // Cover every supported protobuf wire type and 64-bit boundary bit patterns.
 const bytes = new BinaryWriter()
   .uint32(8).uint64("18446744073709551615")
@@ -155,4 +179,4 @@ const rollappTypes = require("../metaearth.rollapp/registry.ts").msgTypes;
 assert.ok(rollappTypes.some(([url]) => url === "/metaearth.rollapp.MsgUpdateApp"));
 assert.ok(!rollappTypes.some(([url]) => url === "/metaearth.rollapp.MsgUpdateRollapp"));
 assert.ok(!require("../metaearth.wstaking/registry.ts").msgTypes.some(([url]) => url === "/metaearth.wstaking.MsgWithdrawFromRegion"));
-console.log(`PASS: ${roundtrips} non-default KYC/regiongov Registry and supplied-Writer roundtrips; exact 64-bit/bytes wire preservation; recursion limit retained`);
+console.log(`PASS: ${roundtrips} non-default KYC/regiongov/wstaking Registry and supplied-Writer roundtrips; NFT data/query roundtrips; exact 64-bit/bytes wire preservation; recursion limit retained`);

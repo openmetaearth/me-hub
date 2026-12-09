@@ -23,6 +23,8 @@ func RegisterInterfaces(registry cdctypes.InterfaceRegistry) {
 		&MsgSetFixedDepositCfgStatus{},
 		&MsgDoFixedDeposit{},
 		&MsgDoFixedDepositForSctPrompt{},
+		&MsgDoFixedDepositNft{},
+		&MsgBindFixedDepositNft{},
 		&MsgWithdrawFixedDeposit{},
 		&MsgReplaceConsensusPubKeyRequest{},
 		&MsgSendToModule{},

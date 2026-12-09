@@ -8,10 +8,13 @@ import (
 
 	errorsmod "cosmossdk.io/errors"
 	sdkmath "cosmossdk.io/math"
+	"cosmossdk.io/x/nft"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
 	"github.com/openmetaearth/me-hub/app/params"
 	minttypes "github.com/openmetaearth/me-hub/x/wmint/types"
+	wnfttypes "github.com/openmetaearth/me-hub/x/wnft/types"
 	"github.com/openmetaearth/me-hub/x/wstaking/types"
 )
 
@@ -39,70 +42,83 @@ func (k MsgServer) GetFixedDepositInterest(cfg *types.FixedDepositCfg, principal
 
 func (k MsgServer) DoFixedDeposit(goCtx context.Context, msg *types.MsgDoFixedDeposit) (*types.MsgDoFixedDepositResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
-	regionId, err := k.MustGetKycRegionIdByAccount(ctx, msg.Account)
+	fixedDeposit, region, err := k.createFixedDeposit(ctx, msg.Account, msg.Principal, msg.Term, false)
 	if err != nil {
-		return nil, errorsmod.Wrap(types.ErrDidNotExists, err.Error())
+		return nil, err
+	}
+	ctx.EventManager().EmitEvent(sdk.NewEvent(
+		types.EventTypeDoFixedDeposit,
+		k.NewFixedDepositAttributes(msg.Account, region, fixedDeposit)...,
+	))
+
+	return &types.MsgDoFixedDepositResponse{Id: fixedDeposit.Id}, nil
+}
+
+func (k MsgServer) createFixedDeposit(ctx sdk.Context, account string, principal sdk.Coin, term int64, nftDeposit bool) (types.FixedDeposit, types.Region, error) {
+	regionId, err := k.MustGetKycRegionIdByAccount(ctx, account)
+	if err != nil {
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrap(types.ErrDidNotExists, err.Error())
 	}
 
-	if !msg.Principal.Amount.IsPositive() {
-		return nil, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountNotPositive)
+	if !principal.Amount.IsPositive() {
+		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountNotPositive)
 	}
-	amountNormed, err := sdk.ParseCoinsNormalized(msg.Principal.String())
+	amountNormed, err := sdk.ParseCoinsNormalized(principal.String())
 	if err != nil {
-		return nil, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", err)
+		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", err)
 	}
 	// minimum amount 0.01mec == 1000000umec
 	if amountNormed.AmountOf(params.BaseDenom).LT(sdkmath.NewInt(1000000)) {
-		return nil, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountLessThanMin)
+		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountLessThanMin)
 	}
 
-	duration, err := k.TermToDuration(msg.Term)
+	duration, err := k.TermToDuration(term)
 	if err != nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "period value error (%s)", err)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "period value error (%s)", err)
 	}
 	startTime := ctx.BlockTime()
 	endTime := startTime.Add(duration)
 
-	config, ok := k.GetFixedDepositCfg(ctx, regionId, msg.Term)
+	config, ok := k.GetFixedDepositCfg(ctx, regionId, term)
 	if !ok {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "get fixed deposit config error (%s)", types.ErrNoFixedDepositCountOfCfgFound)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "get fixed deposit config error (%s)", types.ErrNoFixedDepositCountOfCfgFound)
 	}
 	if config.Status != types.RegionFixedDepositCfgStatusActive {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit,
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit,
 			"fixed deposit config status is inactive, fixed deposit not allowed (%s)", types.ErrFixedDepositConfigInactive)
 	}
 
-	interest, err := k.GetFixedDepositInterest(&config, msg.Principal, msg.Term)
+	interest, err := k.GetFixedDepositInterest(&config, principal, term)
 	if err != nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "get calculate interests error (%s)", err)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "get calculate interests error (%s)", err)
 	}
 
-	accAddr, err := sdk.AccAddressFromBech32(msg.Account)
+	accAddr, err := sdk.AccAddressFromBech32(account)
 	if err != nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "account format error (%s)", err)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "account format error (%s)", err)
 	}
 
 	// principal from user account to principal vault, interest from base vault to interest vault
 	region, found := k.GetRegion(ctx, regionId)
 	if !found {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "region id(%s) no exist", regionId)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "region id(%s) no exist", regionId)
 	}
 	regionBaseAddr, err := sdk.AccAddressFromBech32(region.RegionTreasureAddr)
 	if err != nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "region base account(%s) format error (%s)", region.RegionTreasureAddr, err)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "region base account(%s) format error (%s)", region.RegionTreasureAddr, err)
 	}
 	regionInterestAddr, err := sdk.AccAddressFromBech32(region.DepositInterestAddr)
 	if err != nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "region interest account(%s) format error (%s)", region.DepositInterestAddr, err)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "region interest account(%s) format error (%s)", region.DepositInterestAddr, err)
 	}
 
 	principalAddr := k.authKeeper.GetModuleAddress(types.FixedDepositPrincipalPool)
 	if principalAddr == nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "%s module account has not been set", types.FixedDepositPrincipalPool)
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "%s module account has not been set", types.FixedDepositPrincipalPool)
 	}
 
-	if coin := k.bankKeeper.GetBalance(ctx, accAddr, msg.Principal.Denom); coin.IsLT(msg.Principal) {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "account %s balance(%s) less deposit coin(%s)", accAddr.String(), coin.String(), msg.Principal.String())
+	if coin := k.bankKeeper.GetBalance(ctx, accAddr, principal.Denom); coin.IsLT(principal) {
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit, "account %s balance(%s) less deposit coin(%s)", accAddr.String(), coin.String(), principal.String())
 	}
 
 	totalRewardsPerBlockTemp := k.mintKeeper.GetPerBlockMintCoinAmount(ctx)
@@ -117,7 +133,7 @@ func (k MsgServer) DoFixedDeposit(goCtx context.Context, msg *types.MsgDoFixedDe
 
 	remainingBalance := sdkmath.LegacyNewDecFromInt(k.bankKeeper.GetBalance(ctx, regionBaseAddr, interest.Denom).Amount).Sub(interestAmountDec.Add(region.DelegateInterest))
 	if remainingBalance.Sub(sdkmath.LegacyNewDecFromInt(interest.Amount)).LT(sdkmath.LegacyZeroDec()) {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit,
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit,
 			"region account base address %s balance(%s) less interest coin(%s)",
 			regionBaseAddr.String(),
 			k.bankKeeper.GetBalance(ctx, regionBaseAddr, interest.Denom).String(),
@@ -129,11 +145,11 @@ func (k MsgServer) DoFixedDeposit(goCtx context.Context, msg *types.MsgDoFixedDe
 		ctx,
 		accAddr,
 		types.FixedDepositPrincipalPool,
-		sdk.NewCoins(msg.Principal),
-		fmt.Sprintf("SendFixedPrincipal_%d", msg.Term),
+		sdk.NewCoins(principal),
+		fmt.Sprintf("SendFixedPrincipal_%d", term),
 	)
 	if err != nil {
-		return nil, types.ErrDoFixedDeposit.Wrapf("send coin from region base account(%s) to principal module account(%s) error (%s)",
+		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("send coin from region base account(%s) to principal module account(%s) error (%s)",
 			regionBaseAddr.String(), types.FixedDepositPrincipalPool, err)
 	}
 
@@ -143,29 +159,35 @@ func (k MsgServer) DoFixedDeposit(goCtx context.Context, msg *types.MsgDoFixedDe
 		regionBaseAddr,
 		regionInterestAddr,
 		sdk.NewCoins(interest),
-		fmt.Sprintf("SendFixedInterest_%d", msg.Term),
+		fmt.Sprintf("SendFixedInterest_%d", term),
 	)
 	if err != nil {
-		return nil, types.ErrDoFixedDeposit.Wrapf("send coin from account(%s) to interest account(%s) error (%s)",
+		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("send coin from account(%s) to interest account(%s) error (%s)",
 			accAddr.String(), regionInterestAddr.String(), err)
 	}
 
 	fixedDeposit := types.FixedDeposit{
-		Account:   msg.Account,
-		Principal: msg.Principal,
+		Account:   account,
+		Principal: principal,
 		Interest:  interest,
 		StartTime: startTime,
 		EndTime:   endTime,
-		Term:      msg.Term,
+		Term:      term,
 		Rate:      config.Rate,
 	}
-	id := k.AppendFixedDeposit(ctx, fixedDeposit)
 
-	err = k.Keeper.IncreaseFixedDepositCountOfCfg(ctx, region.RegionId, msg.Term)
+	fixedDeposit.Id = k.GetFixedDepositCount(ctx)
+	if nftDeposit {
+		// if nftDeposit is true, account is the nft token id
+		fixedDeposit.Account = wnfttypes.FixedDepositTokenID(fixedDeposit.Id)
+	}
+	fixedDeposit.Id = k.AppendFixedDeposit(ctx, fixedDeposit)
+
+	err = k.Keeper.IncreaseFixedDepositCountOfCfg(ctx, region.RegionId, term)
 	if err != nil {
-		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit,
+		return types.FixedDeposit{}, types.Region{}, errorsmod.Wrapf(types.ErrDoFixedDeposit,
 			"increase fixed deposit count under the current config error, region(%s) term (%d) error(%s)",
-			region.RegionId, msg.Term, err)
+			region.RegionId, term, err)
 	}
 
 	region.FixedDepositAmount = region.FixedDepositAmount.Add(fixedDeposit.Principal.Amount)
@@ -178,21 +200,26 @@ func (k MsgServer) DoFixedDeposit(goCtx context.Context, msg *types.MsgDoFixedDe
 		k.SetFixedDepositTotalAmount(ctx, types.FixedDepositTotal{Amount: amount.Amount.Add(fixedDeposit.Principal)})
 	}
 
-	ctx.EventManager().EmitEvent(sdk.NewEvent(types.EventTypeDoFixedDeposit,
-		sdk.NewAttribute(types.AttributeKeyId, fmt.Sprintf("%d", id)),
-		sdk.NewAttribute(types.AttributeKeyRegionId, regionId),
-		sdk.NewAttribute(types.AttributeKeyAccount, msg.Account),
+	return fixedDeposit, region, nil
+}
+
+// NewFixedDepositAttributes builds shared event fields for ordinary and NFT fixed deposits.
+func (k MsgServer) NewFixedDepositAttributes(account string, region types.Region, fixedDeposit types.FixedDeposit) []sdk.Attribute {
+	principalAddr := k.authKeeper.GetModuleAddress(types.FixedDepositPrincipalPool)
+	return []sdk.Attribute{
+		sdk.NewAttribute(types.AttributeKeyId, strconv.FormatUint(fixedDeposit.Id, 10)),
+		sdk.NewAttribute(types.AttributeKeyRegionId, region.RegionId),
+		sdk.NewAttribute(types.AttributeKeyAccount, account),
 		sdk.NewAttribute(types.AttributeKeyPrincipalAddr, principalAddr.String()),
-		sdk.NewAttribute(types.AttributeKeyPrincipal, msg.Principal.String()),
-		sdk.NewAttribute(types.AttributeKeyTreasureAddr, regionBaseAddr.String()),
-		sdk.NewAttribute(types.AttributeKeyInterestAddr, regionInterestAddr.String()),
+		sdk.NewAttribute(types.AttributeKeyPrincipal, fixedDeposit.Principal.String()),
+		sdk.NewAttribute(types.AttributeKeyTreasureAddr, region.RegionTreasureAddr),
+		sdk.NewAttribute(types.AttributeKeyInterestAddr, region.DepositInterestAddr),
 		sdk.NewAttribute(types.AttributeKeyInterest, fixedDeposit.Interest.String()),
 		sdk.NewAttribute(types.AttributeKeyStartTime, fixedDeposit.StartTime.String()),
 		sdk.NewAttribute(types.AttributeKeyEndTime, fixedDeposit.EndTime.String()),
 		sdk.NewAttribute(types.AttributeKeyRate, fixedDeposit.Rate.String()),
 		sdk.NewAttribute(types.AttributeKeyTerm, strconv.FormatInt(fixedDeposit.Term, 10)),
-	))
-	return &types.MsgDoFixedDepositResponse{Id: id}, nil
+	}
 }
 
 func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWithdrawFixedDeposit) (*types.MsgWithdrawFixedDepositResponse, error) {
@@ -200,19 +227,37 @@ func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWit
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	log := ctx.Logger()
 
-	regionId, err := k.MustGetKycRegionIdByAccount(ctx, msg.Account)
-	if err != nil {
-		return nil, errorsmod.Wrap(types.ErrDoFixedWithDraw, err.Error())
-	}
-
 	fixedDeposit, isFound := k.GetFixedDeposit(ctx, msg.Id)
 	if !isFound {
 		return nil, types.ErrDoFixedWithDraw.Wrapf("fixed deposit not found (%s)", types.ErrNoFixedDepositFound)
 	}
 
-	if fixedDeposit.Account != msg.Account {
-		return nil, types.ErrDoFixedWithDraw.Wrapf("only depositor can withdraw, depositor:(%s), current retreiver:(%s), error:(%s)",
-			fixedDeposit.Account, msg.Account, types.ErrFixedDepositInvalidPayee)
+	var depositNft nft.NFT
+	var nftData wnfttypes.FixedDepositNftData
+	var regionId string
+	var nftFound bool
+	var err error
+	if fixedDeposit.Account == msg.Account {
+		regionId, err = k.MustGetKycRegionIdByAccount(ctx, msg.Account)
+		if err != nil {
+			return nil, types.ErrDoFixedWithDraw.Wrap(err.Error())
+		}
+	} else {
+		if fixedDeposit.Account != wnfttypes.FixedDepositTokenID(msg.Id) {
+			return nil, types.ErrFixedDepositInvalidPayee
+		}
+		depositNft, nftData, err = k.getFixedDepositNft(ctx, fixedDeposit.Account)
+		if err != nil {
+			return nil, err
+		}
+		if nftData.Status != wnfttypes.FixedDepositNftUnredeemed {
+			return nil, types.ErrInvalidFixedDepositNft.Wrap("fixed deposit nft is not unredeemed")
+		}
+		if k.nftKeeper.GetOwner(ctx, depositNft.ClassId, depositNft.Id).String() != msg.Account {
+			return nil, sdkerrors.ErrUnauthorized.Wrapf("%s is not the %s nft holder", msg.Account, depositNft.Id)
+		}
+		regionId = nftData.SettlementRegionId
+		nftFound = true
 	}
 
 	accAddr, err := sdk.AccAddressFromBech32(msg.Account)
@@ -251,58 +296,69 @@ func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWit
 	}
 
 	expired := fixedDeposit.EndTime.Unix() <= ctx.BlockTime().Unix()
-	if expired {
-		// 1. deposit period has expired, send the principal from principal module account to user account
-		err = k.bankKeeper.Extend().SendCoinsFromModuleToAccountWithTag(ctx,
-			types.FixedDepositPrincipalPool,
-			accAddr,
-			sdk.NewCoins(fixedDeposit.Principal),
-			fmt.Sprintf("WithdrawFixedPrincipal_%d", fixedDeposit.Term),
-		)
-		if err != nil {
-			return nil, types.ErrDoFixedWithDraw.Wrapf("send coin from principal vault to account error (%s)", err)
-		}
-
-		// 2. deposit period has expired, send the interest from interest account to user account
-		err = k.bankKeeper.Extend().SendCoinsWithTag(ctx,
-			regionInterestAddr,
-			accAddr,
-			sdk.NewCoins(fixedDeposit.Interest),
-			fmt.Sprintf("WithdrawFixedInterest_%d", fixedDeposit.Term),
-		)
-		if err != nil {
-			return nil, types.ErrDoFixedWithDraw.Wrapf("send coin from interest vault to account error (%s)", err)
-		}
-
-		interest = fixedDeposit.Interest
-
-		ctx.EventManager().EmitEvent(
-			sdk.NewEvent(types.EventTypeDoFixedWithDraw,
-				sdk.NewAttribute(types.AttributeKeyId, fmt.Sprintf("%d", fixedDeposit.Id)),
-				sdk.NewAttribute(types.AttributeKeyExpired, "expired"),
-				sdk.NewAttribute(types.AttributeKeyRegionId, regionId),
-				sdk.NewAttribute(types.AttributeKeyAccount, msg.Account),
-				sdk.NewAttribute(types.AttributeKeyPrincipalAddr, principalAddr.String()),
-				sdk.NewAttribute(types.AttributeKeyPrincipal, fixedDeposit.Principal.String()),
-				sdk.NewAttribute(types.AttributeKeyInterestAddr, regionInterestAddr.String()),
-				sdk.NewAttribute(types.AttributeKeyInterest, fixedDeposit.Interest.String()),
-				sdk.NewAttribute(types.AttributeKeyStartTime, fixedDeposit.StartTime.String()),
-				sdk.NewAttribute(types.AttributeKeyEndTime, fixedDeposit.EndTime.String()),
-				sdk.NewAttribute(types.AttributeKeyRate, fixedDeposit.Rate.String()),
-				sdk.NewAttribute(types.AttributeKeyTerm, strconv.FormatInt(fixedDeposit.Term, 10)),
-			),
-		)
-
-		err = k.Keeper.DecreaseFixedDepositCountOfCfg(ctx, region.RegionId, fixedDeposit.Term)
-		if err != nil {
-			return nil, errorsmod.Wrapf(types.ErrDoFixedWithDraw,
-				"decrease fixed deposit count under the current config error, region(%s) term (%d) error(%s)",
-				region.RegionId, fixedDeposit.Term, err)
-		}
-	} else {
+	if !expired {
 		return nil, types.ErrDoFixedWithDraw.Wrapf("withdraw fixed deposit error (%s)", types.ErrFixedDepositNotExpired)
 	}
 
+	// 1. deposit period has expired, send the principal from principal module account to user account
+	err = k.bankKeeper.Extend().SendCoinsFromModuleToAccountWithTag(ctx,
+		types.FixedDepositPrincipalPool,
+		accAddr,
+		sdk.NewCoins(fixedDeposit.Principal),
+		fmt.Sprintf("WithdrawFixedPrincipal_%d", fixedDeposit.Term),
+	)
+	if err != nil {
+		return nil, types.ErrDoFixedWithDraw.Wrapf("send coin from principal vault to account error (%s)", err)
+	}
+
+	// 2. deposit period has expired, send the interest from interest account to user account
+	err = k.bankKeeper.Extend().SendCoinsWithTag(ctx,
+		regionInterestAddr,
+		accAddr,
+		sdk.NewCoins(fixedDeposit.Interest),
+		fmt.Sprintf("WithdrawFixedInterest_%d", fixedDeposit.Term),
+	)
+	if err != nil {
+		return nil, types.ErrDoFixedWithDraw.Wrapf("send coin from interest vault to account error (%s)", err)
+	}
+
+	interest = fixedDeposit.Interest
+
+	ctx.EventManager().EmitEvent(
+		sdk.NewEvent(types.EventTypeDoFixedWithDraw,
+			sdk.NewAttribute(types.AttributeKeyId, fmt.Sprintf("%d", fixedDeposit.Id)),
+			sdk.NewAttribute(types.AttributeKeyExpired, "expired"),
+			sdk.NewAttribute(types.AttributeKeyRegionId, regionId),
+			sdk.NewAttribute(types.AttributeKeyAccount, msg.Account),
+			sdk.NewAttribute(types.AttributeKeyPrincipalAddr, principalAddr.String()),
+			sdk.NewAttribute(types.AttributeKeyPrincipal, fixedDeposit.Principal.String()),
+			sdk.NewAttribute(types.AttributeKeyInterestAddr, regionInterestAddr.String()),
+			sdk.NewAttribute(types.AttributeKeyInterest, fixedDeposit.Interest.String()),
+			sdk.NewAttribute(types.AttributeKeyStartTime, fixedDeposit.StartTime.String()),
+			sdk.NewAttribute(types.AttributeKeyEndTime, fixedDeposit.EndTime.String()),
+			sdk.NewAttribute(types.AttributeKeyRate, fixedDeposit.Rate.String()),
+			sdk.NewAttribute(types.AttributeKeyTerm, strconv.FormatInt(fixedDeposit.Term, 10)),
+		),
+	)
+
+	err = k.Keeper.DecreaseFixedDepositCountOfCfg(ctx, region.RegionId, fixedDeposit.Term)
+	if err != nil {
+		return nil, errorsmod.Wrapf(types.ErrDoFixedWithDraw,
+			"decrease fixed deposit count under the current config error, region(%s) term (%d) error(%s)",
+			region.RegionId, fixedDeposit.Term, err)
+	}
+
+	if nftFound {
+		nftData.Status = wnfttypes.FixedDepositNftRedeemed
+		if err = k.updateFixedDepositNft(ctx, depositNft, &nftData); err != nil {
+			return nil, err
+		}
+		ctx.EventManager().EmitEvent(sdk.NewEvent(types.EventTypeRedeemFixedDepositNft,
+			sdk.NewAttribute(types.AttributeKeyId, strconv.FormatUint(msg.Id, 10)),
+			sdk.NewAttribute(types.AttributeKeyTokenID, depositNft.Id),
+			sdk.NewAttribute(types.AttributeKeyAccount, msg.Account),
+			sdk.NewAttribute(types.AttributeKeyRegionId, regionId)))
+	}
 	k.RemoveFixedDeposit(ctx, msg.Id)
 
 	amount, found := k.GetFixedDepositTotalAmount(ctx)
@@ -312,7 +368,7 @@ func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWit
 
 	region.FixedDepositAmount = region.FixedDepositAmount.Sub(fixedDeposit.Principal.Amount)
 	if region.FixedDepositAmount.IsNegative() {
-		return &types.MsgWithdrawFixedDepositResponse{}, errorsmod.Wrapf(types.ErrDoFixedWithDraw, "region fixed deposit amount(%s) less than zero", region.FixedDepositAmount.String())
+		return nil, errorsmod.Wrapf(types.ErrDoFixedWithDraw, "region fixed deposit amount(%s) less than zero", region.FixedDepositAmount.String())
 	}
 	k.SetRegion(ctx, region)
 

@@ -23,6 +23,7 @@ func RegisterInterfaces(registry types.InterfaceRegistry) {
 		(*proto.Message)(nil),
 		&Extension{},
 		&ClassMetadata{},
+		&FixedDepositNftData{},
 	)
 	msgservice.RegisterMsgServiceDesc(registry, &_Msg_serviceDesc)
 }

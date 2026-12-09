@@ -12,6 +12,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/module"
 	paramstypes "github.com/cosmos/cosmos-sdk/x/params/types"
 	ibctransfertypes "github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
+	wnftkeeper "github.com/openmetaearth/me-hub/x/wnft/keeper"
 
 	"github.com/openmetaearth/me-hub/app/upgrades"
 	legacydelayedack "github.com/openmetaearth/me-hub/app/upgrades/v3/types/delayedack"
@@ -113,6 +114,12 @@ func CreateUpgradeHandler(
 		logger.Info("migrated rollapp canonical light clients")
 
 		logger.Info("added lightclient store key")
+
+		if err := migrateNFTClass(ctx, keepers.WNFTKeeper); err != nil {
+			return nil, err
+		}
+		logger.Info("migrated fixed deposit certificate nft class")
+
 		logger.Info("upgrade finished successfully.")
 		return migrations, nil
 	}
@@ -360,4 +367,11 @@ func updateGovParams(ctx sdk.Context, k *wgovkeeper.Keeper) error {
 		return fmt.Errorf("set gov params: %w", err)
 	}
 	return nil
+}
+
+func migrateNFTClass(ctx sdk.Context, k *wnftkeeper.Keeper) error {
+	if k == nil {
+		return errors.New("nil WNFTKeeper")
+	}
+	return k.SetFixedDepositCertificateClass(ctx)
 }

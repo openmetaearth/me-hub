@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/openmetaearth/me-hub/app/params"
+	wnfttypes "github.com/openmetaearth/me-hub/x/wnft/types"
 	"github.com/openmetaearth/me-hub/x/wstaking/types"
 )
 
@@ -83,7 +84,7 @@ func (k Keeper) FixedDepositByAcct(goCtx context.Context, req *types.QueryFixedD
 				fixedDeposits = append(fixedDeposits, v)
 			}
 		case types.FixedDepositState_Expired:
-			if ctx.BlockTime().After(v.EndTime) {
+			if !ctx.BlockTime().Before(v.EndTime) {
 				fixedDeposits = append(fixedDeposits, v)
 			}
 		}
@@ -121,7 +122,7 @@ func (k Keeper) queryFixedDepositByRegionRecursively(ctx sdk.Context, req *types
 			return err
 		}
 
-		regionId, err := k.MustGetKycRegionIdByAccount(ctx, fd.Account)
+		regionId, err := k.getFixedDepositRegion(ctx, fd)
 		if err != nil {
 			return err
 		}
@@ -135,7 +136,7 @@ func (k Keeper) queryFixedDepositByRegionRecursively(ctx sdk.Context, req *types
 					fixedDeposits = append(fixedDeposits, fd)
 				}
 			case types.FixedDepositState_Expired:
-				if ctx.BlockTime().After(fd.EndTime) {
+				if !ctx.BlockTime().Before(fd.EndTime) {
 					fixedDeposits = append(fixedDeposits, fd)
 				}
 			}
@@ -181,4 +182,29 @@ func (k Keeper) FixedDepositAmountByMeid(goCtx context.Context, req *types.Query
 	}
 
 	return &types.QueryFixedDepositAmountByMeidResponse{Amount: totalAmount}, nil
+}
+
+func (k *Keeper) FixedDepositByTokenId(goCtx context.Context, req *types.QueryFixedDepositByTokenIdRequest) (*types.QueryFixedDepositByTokenIdResponse, error) {
+	if req == nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid request")
+	}
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	token, data, err := k.getFixedDepositNft(ctx, req.TokenId)
+	if err != nil {
+		return nil, err
+	}
+	response := &types.QueryFixedDepositByTokenIdResponse{
+		Nft:            &token,
+		Owner:          k.nftKeeper.GetOwner(ctx, token.ClassId, token.Id).String(),
+		Status:         data.Status,
+		FixedDepositId: data.FixedDepositId,
+	}
+	if data.Status == wnfttypes.FixedDepositNftUnredeemed {
+		deposit, found := k.GetFixedDeposit(ctx, data.FixedDepositId)
+		if !found || deposit.Account != token.Id || deposit.Account != wnfttypes.FixedDepositTokenID(deposit.Id) {
+			return nil, types.ErrInvalidFixedDepositNft.Wrap("unredeemed nft has no matching deposit")
+		}
+		response.FixedDeposit = &deposit
+	}
+	return response, nil
 }

@@ -40,6 +40,7 @@ func GetQueryCmd() *cobra.Command {
 		CmdListFixedDeposit(),
 		CmdShowFixedDeposit(),
 		CmdShowFixedDepositSctPrompt(),
+		CmdFixedDepositByTokenId(),
 		CmdFixedDepositByRegion(),
 		CmdFixedDepositByAcct(),
 		CmdListFixedDepositCfg(),

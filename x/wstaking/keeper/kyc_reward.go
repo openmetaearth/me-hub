@@ -90,8 +90,11 @@ func (k *Keeper) RemoveKycReward(ctx sdk.Context, account sdk.AccAddress, region
 		return types.ErrRemoveKyc.Wrap(fmt.Sprintf("The current user(%s) have delegate, need to withdraw.", account))
 	}
 
-	fixedDeposits92, _ := k.GetFixedDepositByAcct(ctx, account.String())
-	fixedCount := len(fixedDeposits92)
+	fixedDeposits, err := k.GetFixedDepositByAcct(ctx, account.String())
+	if err != nil {
+		return err
+	}
+	fixedCount := len(fixedDeposits)
 	if fixedCount > 0 {
 		return types.ErrRemoveKyc.Wrap(fmt.Sprintf("The current user(%s) have fixed deposit, need to withdraw.", account))
 	}
@@ -268,7 +271,10 @@ func (k *Keeper) sendKycRewards(ctx sdk.Context, delAddr sdk.AccAddress, validat
 
 func (k *Keeper) transferDeposit(ctx sdk.Context, fromRegion, toRegion *types.Region, userAddr string) error { //nolint:gocyclo // interest transfer walks fixed-deposit variants
 	// GetFixedDepositByAcct returns the list of fixedDeposits of an account
-	fixedDeposits, _ := k.GetFixedDepositByAcct(ctx, userAddr)
+	fixedDeposits, err := k.GetFixedDepositByAcct(ctx, userAddr)
+	if err != nil {
+		return err
+	}
 	if len(fixedDeposits) == 0 {
 		// if no have deposit，no need to execute the following logic
 		return nil
@@ -329,7 +335,7 @@ func (k *Keeper) transferDeposit(ctx sdk.Context, fromRegion, toRegion *types.Re
 			totalFixedInterestCoin.String())
 	}
 	// pay deposit interest of toRegion
-	err := k.bankKeeper.Extend().SendCoinsWithTag(ctx,
+	err = k.bankKeeper.Extend().SendCoinsWithTag(ctx,
 		toTreasureAddr,
 		toDepositInterestAddr,
 		sdk.NewCoins(sdk.NewCoin(params.BaseDenom, totalFixedInterestCoin)),

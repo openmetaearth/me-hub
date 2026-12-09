@@ -319,6 +319,9 @@ func (dfd DeductFeeDecorator) CheckFunds(ctx sdk.Context, tx sdk.Tx, feePayer st
 		case *wstakingtypes.MsgDoFixedDeposit:
 			sendAmount := userSendAmount[txMsg.Account]
 			userSendAmount[txMsg.Account] = sendAmount.Add(txMsg.Principal)
+		case *wstakingtypes.MsgDoFixedDepositNft:
+			sendAmount := userSendAmount[txMsg.Account]
+			userSendAmount[txMsg.Account] = sendAmount.Add(txMsg.Principal)
 		}
 	}
 
