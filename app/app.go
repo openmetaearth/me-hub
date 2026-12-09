@@ -47,6 +47,7 @@ import (
 	ibctesting "github.com/cosmos/ibc-go/v8/testing"
 	"github.com/evmos/ethermint/server/flags"
 	"github.com/gorilla/mux"
+	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/spf13/cast"
 
@@ -78,6 +79,7 @@ var (
 		v3.Upgrade,
 		v3rc2.Upgrade,
 		v3rc2.LegacyTimeUpgrade,
+		v3rc3.Upgrade,
 	}
 )
 
