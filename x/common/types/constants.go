@@ -10,9 +10,9 @@ import (
 var (
 	// AMEC represents one unit of the base denomination.
 	AMEC = math.NewInt(1)
-	// MEC preserves the legacy amount of 10^18 base units used by module defaults.
+	// MEC preserves the legacy amount of 10^8 base units used by module defaults.
 	// For display-denom conversion, use params.BaseDenomUnit instead.
-	MEC = math.NewIntWithDecimal(1, 18)
+	MEC = math.NewIntWithDecimal(1, 8)
 	// MECCoin is the legacy MEC amount expressed in the base denomination.
 	MECCoin = sdk.NewCoin(params.BaseDenom, MEC)
 )
