@@ -47,7 +47,6 @@ import (
 	ibctesting "github.com/cosmos/ibc-go/v8/testing"
 	"github.com/evmos/ethermint/server/flags"
 	"github.com/gorilla/mux"
-	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/spf13/cast"
 
@@ -56,6 +55,7 @@ import (
 	"github.com/openmetaearth/me-hub/app/upgrades" //nolint:revive
 	"github.com/openmetaearth/me-hub/app/upgrades/v3"
 	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
+	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	"github.com/openmetaearth/me-hub/docs"
 	metypes "github.com/openmetaearth/me-hub/types"
 	gravitykeeper "github.com/openmetaearth/me-hub/x/gravity/keeper"
