@@ -21,7 +21,7 @@ import (
 
 var (
 	DefaultAppRegistrationFee         = commontypes.Mec(math.NewInt(1))
-	DefaultMinSequencerBondGlobalCoin = commontypes.Mec(math.NewInt(100))
+	DefaultMinSequencerBondGlobalCoin = commontypes.Mec(math.NewInt(1))
 )
 
 const (
@@ -29,8 +29,8 @@ const (
 	// MinDisputePeriodInBlocks is the minimum number of blocks for dispute period
 	MinDisputePeriodInBlocks uint64 = 1
 
-	DefaultLivenessSlashBlocks   = uint64(7200) // 12 hours worth of blocks at 1 block per 6 seconds
-	DefaultLivenessSlashInterval = uint64(600)  // 1 hour worth of blocks at 1 block per 6 seconds
+	DefaultLivenessSlashBlocks   = uint64(6000) // 12 hours worth of blocks at 1 block per 5 seconds
+	DefaultLivenessSlashInterval = uint64(500)  // 1 hour worth of blocks at 1 block per 5 seconds
 )
 
 var DefaultTeeConfig = TEEConfig{
