@@ -54,9 +54,10 @@ import (
 	"github.com/openmetaearth/me-hub/app/ante"
 	appparams "github.com/openmetaearth/me-hub/app/params"
 	"github.com/openmetaearth/me-hub/app/upgrades" //nolint:revive
-	"github.com/openmetaearth/me-hub/app/upgrades/v3"
+	v3 "github.com/openmetaearth/me-hub/app/upgrades/v3"
 	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
 	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
+	v3rc4 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc4"
 	"github.com/openmetaearth/me-hub/docs"
 	"github.com/openmetaearth/me-hub/internal/pruning"
 	metypes "github.com/openmetaearth/me-hub/types"
@@ -82,6 +83,7 @@ var (
 		v3.Upgrade,
 		v3rc2.Upgrade,
 		v3rc3.Upgrade,
+		v3rc4.Upgrade,
 	}
 )
 
