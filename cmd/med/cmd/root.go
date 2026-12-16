@@ -38,6 +38,7 @@ import (
 	"github.com/openmetaearth/me-hub/app"
 	appparams "github.com/openmetaearth/me-hub/app/params"
 	mecli "github.com/openmetaearth/me-hub/client/cli"
+	"github.com/openmetaearth/me-hub/internal/pruning"
 	"github.com/openmetaearth/me-hub/logger"
 )
 
@@ -216,6 +217,7 @@ func queryCommand(basicManager module.BasicManager) *cobra.Command {
 	}
 
 	cmd.AddCommand(
+		nodeQueryCmd(),
 		rpc.QueryEventForTxCmd(),
 		sdkserver.QueryBlockCmd(),
 		rpc.ValidatorCommand(),
@@ -264,6 +266,7 @@ func txCommand(basicManager module.BasicManager) *cobra.Command {
 
 func addModuleInitFlags(startCmd *cobra.Command) {
 	crisis.AddModuleInitFlags(startCmd)
+	startCmd.Flags().Duration(pruning.FlagCacheTTL, pruning.DefaultCacheTTL, "Minimum interval between application retention scans on queries and metrics scrapes")
 	// this line is used by starport scaffolding # root/arguments
 }
 

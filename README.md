@@ -20,6 +20,7 @@ and remaining release checks, see the [integration acceptance record](docs/v3-v2
   - [Installation](#installation)
   - [Initializing `med`](#initializing-med)
   - [Running the Chain](#running-the-chain)
+    - [Checking application state retention](#checking-application-state-retention)
   - [Bootstrapping liquidity pools](#bootstrapping-liquidity-pools)
   - [Adding incentives](#adding-incentives)
     - [Creating incentives streams](#creating-incentives-streams)
@@ -364,6 +365,38 @@ med start
 ```
 
 You should have a running local node!
+
+### Checking application state retention
+
+Use a `med` build with these queries on both the client and the target node. Query each node's own RPC address, not a load balancer. CometBFT's `/status` reports the oldest **block**, which can differ from the oldest queryable **application state**.
+
+```sh
+RPC=http://127.0.0.1:26657
+med q node pruning --node "$RPC" -o json
+med q node pruning --detail --node "$RPC" -o json
+med q node state-available 10000000 --node "$RPC" -o json
+```
+
+- Check `detection.check_success` first. A failed refresh preserves the last good heights; `detection.last_success_at` is their Unix timestamp, or zero if no scan has succeeded. `pruning` reports the effective **current** strategy, `keep_recent` and `interval`. Switching to `nothing` does not recover old states.
+- `earliest_available_height` is the oldest height the scan could load. The scan uses binary search and spot checks, not a full history walk. `earliest_continuous_height` and `retained_height_count` estimate a contiguous range ending at `latest_height`. Sparse histories can hide older versions or holes. If `detection.gap_detected` is true, both estimates are zero (unknown). A store listed by `--detail` may start later because an upgrade added it.
+- For a specific height, use `state-available HEIGHT` **without** `--height`. This bypasses the cache. `future_height` means the node has not reached that height. `version_not_available` means the state could not be loaded as an existing version; the node may have pruned it or started from a snapshot. Neither the range nor a missing version proves what the node deleted.
+
+With REST or gRPC enabled, the same queries are available at:
+
+| REST (GET) | gRPC |
+| --- | --- |
+| `/mehub/node/v1/pruning` (optional `?detail=true`) | `metaearth.node.v1.Query/Pruning` |
+| `/mehub/node/v1/state_available/{height}` | `metaearth.node.v1.Query/StateAvailable` |
+
+The SDK node service also reports the cached estimate in `earliest_store_height` at `/cosmos/base/node/v1beta1/status` (zero if unknown). Range queries, status and metrics share a cache. The first request or scrape after expiry refreshes it; there is no periodic scan on idle nodes. The default is one minute, adjustable with `med start --pruning-check-interval 60s`.
+
+**Prometheus:** in the existing `[instrumentation]` section of `config.toml`, set `prometheus = true`. Restrict the listener to your monitoring network. Scrape each node separately and distinguish nodes by the Prometheus `instance` label. To check the default port locally:
+
+```sh
+curl -fsS http://127.0.0.1:26660/metrics | grep '^mehub_app_'
+```
+
+Track `mehub_app_earliest_available_height`, `mehub_app_latest_height` and `mehub_app_retained_height_count` per node. Check `mehub_app_pruning_check_success` and `mehub_app_pruning_last_success_timestamp_seconds` before using them. Height metrics are absent until a successful scan. If `mehub_app_pruning_gap_detected` is 1, the continuous-height and count metrics are omitted. Nodes already serving SDK Prometheus telemetry can also use the API server's `/metrics?format=prometheus` endpoint.
 
 ## Bootstrapping liquidity pools
 

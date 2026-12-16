@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -57,7 +58,9 @@ import (
 	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
 	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	"github.com/openmetaearth/me-hub/docs"
+	"github.com/openmetaearth/me-hub/internal/pruning"
 	metypes "github.com/openmetaearth/me-hub/types"
+	"github.com/openmetaearth/me-hub/types/node"
 	gravitykeeper "github.com/openmetaearth/me-hub/x/gravity/keeper"
 	gravitytypes "github.com/openmetaearth/me-hub/x/gravity/types"
 )
@@ -111,6 +114,9 @@ type App struct {
 	BasicModuleManager module.BasicManager
 	// module configurator
 	configurator module.Configurator
+
+	retention       *pruning.Monitor
+	metricsRegistry prometheus.Registerer
 }
 
 // New returns a reference to an initialized blockchain app
@@ -251,9 +257,22 @@ func New(
 	}
 	reflectionv1.RegisterReflectionServiceServer(app.GRPCQueryRouter(), reflectionSvc)
 
+	// Register before serving ABCI, even on RPC-only nodes where Ethermint
+	// skips RegisterNodeService. No new stores or consensus hooks are needed.
+	app.retention = pruning.New(db, app.CommitMultiStore(), KVStoreKeys, cast.ToString(appOpts.Get("moniker")),
+		cast.ToDuration(appOpts.Get(pruning.FlagCacheTTL)), logger)
+	node.RegisterQueryServer(app.GRPCQueryRouter(), app.retention)
+
 	if loadLatest {
 		if err := app.LoadLatestVersion(); err != nil {
 			cometbftos.Exit(err.Error())
+		}
+		if cast.ToBool(appOpts.Get("instrumentation.prometheus")) || cast.ToBool(appOpts.Get("telemetry.enabled")) {
+			if err := prometheus.Register(app.retention); err != nil {
+				logger.Error("failed to register retention metrics", "error", err)
+			} else {
+				app.metricsRegistry = prometheus.DefaultRegisterer
+			}
 		}
 	}
 	return app
@@ -359,6 +378,9 @@ func (app *App) RegisterAPIRoutes(apiSvr *api.Server, apiConfig config.APIConfig
 
 	// Register node gRPC service for grpc-gateway.
 	nodeservice.RegisterGRPCGatewayRoutes(clientCtx, apiSvr.GRPCGatewayRouter)
+	if err := node.RegisterQueryHandlerClient(context.Background(), apiSvr.GRPCGatewayRouter, node.NewQueryClient(clientCtx)); err != nil {
+		panic(err)
+	}
 
 	// Register grpc-gateway routes for all modules.
 	app.BasicModuleManager.RegisterGRPCGatewayRoutes(clientCtx, apiSvr.GRPCGatewayRouter)
@@ -387,7 +409,10 @@ func (app *App) RegisterTendermintService(clientCtx client.Context) {
 }
 
 func (app *App) RegisterNodeService(clientCtx client.Context, cfg config.Config) {
-	nodeservice.RegisterNodeService(clientCtx, app.GRPCQueryRouter(), cfg)
+	nodeservice.RegisterServiceServer(app.GRPCQueryRouter(), nodeService{
+		ServiceServer: nodeservice.NewQueryServer(clientCtx, cfg),
+		retention:     app.retention,
+	})
 }
 
 // RegisterSwaggerAPI registers swagger route with API Server

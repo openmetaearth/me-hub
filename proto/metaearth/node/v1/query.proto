@@ -1,0 +1,71 @@
+syntax = "proto3";
+package metaearth.node.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/openmetaearth/me-hub/types/node";
+
+// Query reports local node storage, not consensus state or historical settings.
+service Query {
+  // Pruning returns the most recent bounded scan of committed application state.
+  rpc Pruning(QueryPruningRequest) returns (QueryPruningResponse) {
+    option (google.api.http).get = "/mehub/node/v1/pruning";
+  }
+  // StateAvailable checks a specific height, bypassing the scan cache.
+  rpc StateAvailable(QueryStateAvailableRequest) returns (QueryStateAvailableResponse) {
+    option (google.api.http).get = "/mehub/node/v1/state_available/{height}";
+  }
+}
+
+message QueryPruningRequest {
+  bool detail = 1;
+}
+
+message QueryPruningResponse {
+  string chain_id = 1;
+  string moniker = 2;
+  // The following heights are from the last successful check, not the block store.
+  int64 latest_height = 3;
+  // Oldest height confirmed loadable by the scan. Sparse histories may have older states.
+  int64 earliest_available_height = 4;
+  // Estimates assuming prefix pruning; zero when a gap was detected.
+  int64 earliest_continuous_height = 5;
+  int64 retained_height_count = 6;
+  PruningOptions pruning = 7;
+  Detection detection = 8;
+  repeated StoreRetention stores = 9;
+}
+
+message PruningOptions {
+  string strategy = 1;
+  uint64 keep_recent = 2;
+  uint64 interval = 3;
+}
+
+message Detection {
+  string method = 1;
+  bool check_success = 2;
+  int64 last_checked_at = 3; // Unix seconds
+  int64 last_success_at = 4; // Unix seconds; zero if no scan has succeeded
+  bool estimated = 5;
+  bool gap_detected = 6;
+}
+
+message StoreRetention {
+  string name = 1;
+  // Estimated for this store only. A module may have been added at an upgrade.
+  int64 earliest_height = 2;
+  int64 latest_height = 3;
+}
+
+message QueryStateAvailableRequest {
+  int64 height = 1;
+}
+
+message QueryStateAvailableResponse {
+  int64 height = 1;
+  int64 latest_height = 2;
+  bool available = 3;
+  // Empty when available; otherwise future_height or version_not_available.
+  string reason = 4;
+}
