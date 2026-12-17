@@ -39,9 +39,25 @@ Ref: https://keepachangelog.com/en/1.0.0/
 
 ### State Machine Breaking
 
+* (gov, wupgrade) Reject time-based upgrade proposals whose `target_time` is at or before the earliest voting deadline. Recheck the deadline when deposits start voting.
+* (upgrade) **v3.0.0.rc4** — Upgrade from RC3 (`f45d0f13`) using the exact plan name `v3.0.0.rc4`. Keep RC3 running until the upgrade height. The handler sets the following six global parameters even if they were customized or inherited from v2:
+
+  | Module | Parameter | RC3 default | RC4 value |
+  | --- | --- | ---: | ---: |
+  | rollapp | `app_registration_fee` | 10¹⁸ umec | 100,000,000 umec (1 MEC) |
+  | rollapp | `min_sequencer_bond_global` | 10²⁰ umec | 100,000,000 umec (1 MEC) |
+  | rollapp | `liveness_slash_blocks` | 7,200 Hub blocks | 6,000 Hub blocks |
+  | rollapp | `liveness_slash_interval` | 600 Hub blocks | 500 Hub blocks |
+  | sequencer | `notice_period` | 7 days | 24 hours |
+  | sequencer | `liveness_slash_min_absolute` | 10¹⁸ umec | 100,000,000 umec (1 MEC) |
+
+  The global bond floor applies when creating a Rollapp or updating its minimum bond. Existing per-Rollapp minimums, bonded tokens and account balances are unchanged. The new scheduling parameters apply to future scheduling decisions; existing liveness events and notice deadlines are not moved. No stores are added or removed.
+
 ### Features
 
+* (node) Inspect [application state retention](README.md#checking-application-state-retention) with `med q node pruning` and `med q node state-available HEIGHT`, REST, gRPC or ABCI. Prometheus metrics expose per-node retention estimates, pruning settings and check health. Monitoring does not change consensus or pruning behavior.
+* (tools) Add helpers for checking retention across nodes and preparing height- or time-based upgrade proposals.
 
 ### Bug Fixes
 
-### Features
+* (rollapp, sequencer) Use 10⁸ base units per MEC for module defaults. The Rollapp CLI accepts `--min-sequencer-bond` in integer `umec`, not whole MEC.

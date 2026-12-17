@@ -582,6 +582,7 @@ func (a *AppKeepers) InitKeepers(
 }
 
 func (a *AppKeepers) SetupHooks() {
+	a.GovKeeper.SetHooks(a.GovKeeper.TimeUpgradeHooks())
 	a.StakingKeeper.SetHooks(
 		stakingtypes.NewMultiStakingHooks(
 			a.DistrKeeper.Hooks(),

@@ -37,7 +37,11 @@ drill verify "$NAME" "$T"        # after the new binary commits past the applied
 
 ## Submit a proposal
 
-Save the template below as `proposal.json`. Replace the upgrade name, target UTC time, and deposit (amount and denomination). For `authority`, use the address returned by `GET /cosmos/upgrade/v1beta1/authority`, **not** the proposer's address. The target time must still be in the future **when governance executes the proposal**, not just when it is submitted.
+Save the template below as `proposal.json`. Replace the upgrade name, target UTC time, and deposit (amount and denomination). For `authority`, use the address returned by `GET /cosmos/upgrade/v1beta1/authority`, **not** the proposer's address.
+
+**`target_time` must be strictly later than `voting_end_time`.** At submission, governance checks the block time plus the regular or expedited voting period. If the minimum deposit is reached later, governance rejects the deposit if voting would end at or after the target. Leave time for transaction inclusion, block delays and deployment: the target must still be in the future when governance executes the proposal. An expedited vote that converts to a regular vote may outlast the original target.
+
+[upgrade-v3.sh](../../scripts/upgrade-v3.sh) reserves an extra 30 seconds for transaction inclusion (`UPGRADE_COMMIT_BUFFER_SECONDS`), not for deployment. This buffer is a client-side precaution, not a consensus rule.
 
 ```json
 {

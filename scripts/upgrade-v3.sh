@@ -15,6 +15,7 @@ GAS_ADJUSTMENT=${GAS_ADJUSTMENT:-1.5}
 VOTE_OPTION=${VOTE_OPTION:-yes}
 TX_WAIT_ATTEMPTS=${TX_WAIT_ATTEMPTS:-60}
 TX_WAIT_INTERVAL=${TX_WAIT_INTERVAL:-2}
+UPGRADE_COMMIT_BUFFER_SECONDS=${UPGRADE_COMMIT_BUFFER_SECONDS:-30}
 HUB_VAL_KEYS=(val{1..24})
 
 usage() {
@@ -28,6 +29,7 @@ usage() {
         '  unjail <key-name>                  Send one unjail transaction.' \
         'Time examples: "2030-06-01 16:30:00 +08:00" or "2030-06-01T08:30:00Z" (whole seconds).' \
         'Time commands need Python 3.7+ and a chain with wupgrade enabled (RC2 or later).' \
+        'Time targets must allow the full voting period plus UPGRADE_COMMIT_BUFFER_SECONDS (default 30).' \
         "Use the next binary's handler name; stage that binary before the target, but do not switch early." \
         'Set MED_BIN, NODE, ME_NODE1_HOME or KEYRING_BACKEND_NAME to override the defaults.' \
         'ME_CHAIN_ID, if set, must match the RPC chain. GOV_DEPOSIT defaults to the on-chain min_deposit.' \
@@ -42,26 +44,31 @@ require_key() {
     "$MED_BIN" keys show "$1" --address --home "$ME_NODE1_HOME" --keyring-backend "$KEYRING_BACKEND_NAME" >/dev/null || fail "key unavailable: $1"
 }
 
-prepare() {
+refresh_status() {
     local status chain
-    command -v "$MED_BIN" >/dev/null || fail "command not found: $MED_BIN"
-    command -v jq >/dev/null || fail 'jq is required'
-    [[ -d $ME_NODE1_HOME ]] || fail "node home does not exist: $ME_NODE1_HOME"
-    positive_integer "$TX_WAIT_ATTEMPTS" TX_WAIT_ATTEMPTS
-    [[ $TX_WAIT_INTERVAL =~ ^[0-9]+$ ]] || fail 'TX_WAIT_INTERVAL must be a non-negative integer'
     status=$("$MED_BIN" status --node "$NODE" --home "$ME_NODE1_HOME")
     chain=$(jq -er '(.NodeInfo.network // .node_info.network) | select(type == "string" and length > 0)' <<< "$status")
     [[ -z $ME_CHAIN_ID || $ME_CHAIN_ID == "$chain" ]] || fail "chain ID mismatch: configured=$ME_CHAIN_ID RPC=$chain"
     ME_CHAIN_ID=$chain
     CURRENT_HEIGHT=$(jq -er '(.SyncInfo.latest_block_height // .sync_info.latest_block_height) | tostring' <<< "$status")
     positive_integer "$CURRENT_HEIGHT" 'RPC height'
-    case $1 in
-        draft-by-time|propose-by-time)
-            command -v python3 >/dev/null || fail 'python3 is required for time upgrades'
-            CURRENT_BLOCK_TIME=$(jq -er '(.SyncInfo // .sync_info) | select(.catching_up == false) |
-                .latest_block_time | select(type == "string" and length > 0)' <<< "$status") || fail 'RPC node is catching up or did not report block time'
-            ;;
-    esac
+    if [[ $1 == *-by-time ]]; then
+        CURRENT_BLOCK_TIME=$(jq -er '(.SyncInfo // .sync_info) | select(.catching_up == false) |
+            .latest_block_time | select(type == "string" and length > 0)' <<< "$status") || fail 'RPC node is catching up or did not report block time'
+    fi
+}
+
+prepare() {
+    command -v "$MED_BIN" >/dev/null || fail "command not found: $MED_BIN"
+    command -v jq >/dev/null || fail 'jq is required'
+    [[ -d $ME_NODE1_HOME ]] || fail "node home does not exist: $ME_NODE1_HOME"
+    positive_integer "$TX_WAIT_ATTEMPTS" TX_WAIT_ATTEMPTS
+    [[ $TX_WAIT_INTERVAL =~ ^[0-9]+$ ]] || fail 'TX_WAIT_INTERVAL must be a non-negative integer'
+    if [[ $1 == *-by-time ]]; then
+        command -v python3 >/dev/null || fail 'python3 is required for time upgrades'
+        positive_integer "$UPGRADE_COMMIT_BUFFER_SECONDS" UPGRADE_COMMIT_BUFFER_SECONDS
+    fi
+    refresh_status "$1"
     RESULT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/me-hub-upgrade-v3.XXXXXX")
     printf 'RPC=%s chain=%s home=%s\nResults: %s\n' "$NODE" "$ME_CHAIN_ID" "$ME_NODE1_HOME" "$RESULT_DIR"
 }
@@ -103,17 +110,17 @@ draft() {
     jq -r '"Voting period: \(.params.voting_period // .params.votingPeriod // "unknown"). Allow time for voting AND deployment."' "$RESULT_DIR/gov-params.json"
 }
 
-# Normalize to UTC and compare with block time, not this machine's clock. Both
-# protobuf durations (300s) and Go durations (5m0s) may appear in CLI output.
+# Before submission compare with the latest block plus voting and inclusion time.
+# After submission compare with the actual voting_end_time, without any buffer.
 upgrade_target_utc() {
-    python3 -I - "$1" "$CURRENT_BLOCK_TIME" "$2" <<'PY'
+    python3 -I - "$1" "$2" "${3:-}" "$UPGRADE_COMMIT_BUFFER_SECONDS" <<'PY'
 from datetime import datetime, timezone
 from decimal import Decimal
 import re
 import sys
 
 try:
-    raw, block_time, period = sys.argv[1:]
+    raw, reference_time, period, buffer_seconds = sys.argv[1:]
     offset = r'[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]'
     match = re.fullmatch(r'(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d) ?(Z|' + offset + ')', raw)
     if match is None:
@@ -121,34 +128,42 @@ try:
     target = datetime.fromisoformat('T'.join(match.group(1, 2)) + match[3].replace('Z', '+00:00'))
     utc = target.astimezone(timezone.utc)
 
-    # Parse fractional block seconds separately so a nanosecond near the cutoff isn't lost.
-    block = re.fullmatch(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,9})?(Z|' + offset + ')', block_time)
-    if block is None:
-        raise ValueError('invalid RPC block time: ' + block_time)
-    block_seconds = datetime.fromisoformat(block[1] + block[3].replace('Z', '+00:00'))
-    delta = utc - block_seconds
-    lead = Decimal(delta.days * 86400 + delta.seconds) - Decimal(block[2] or '0')
+    # Parse fractional seconds separately so a nanosecond near the cutoff isn't lost.
+    ref = re.fullmatch(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,9})?(Z|' + offset + ')', reference_time)
+    if ref is None:
+        raise ValueError('invalid chain timestamp: ' + reference_time)
+    delta = utc - datetime.fromisoformat(ref[1] + ref[3].replace('Z', '+00:00'))
+    lead = Decimal(delta.days * 86400 + delta.seconds) - Decimal(ref[2] or '0')
+    if not period:
+        if lead <= 0:
+            raise ValueError(f'target_time {raw} must be after voting_end_time {reference_time}')
+        sys.exit(0)
 
+    # Both protobuf durations (300s) and Go durations (5m0s) appear in CLI output.
     units = {'h': 3600, 'm': 60, 's': 1, 'ms': Decimal('.001'), 'us': Decimal('.000001'),
              'µs': Decimal('.000001'), 'μs': Decimal('.000001'), 'ns': Decimal('.000000001')}
     parts = re.findall(r'(\d+(?:\.\d+)?)(ms|us|µs|μs|ns|h|m|s)', period)
     if not parts or ''.join(n + u for n, u in parts) != period:
         raise ValueError('invalid voting period: ' + period)
     voting_seconds = sum(Decimal(n) * units[u] for n, u in parts)
-    if voting_seconds <= 0 or lead <= voting_seconds:
-        raise ValueError('choose a target beyond the full voting period, with time for the proposal to commit')
+    if voting_seconds <= 0:
+        raise ValueError('invalid voting period: ' + period)
+    if lead <= voting_seconds + int(buffer_seconds):
+        raise ValueError(f'target_time {raw} must be after block_time {reference_time} + '
+                         f'voting_period {period} + commit buffer {buffer_seconds}s')
     print(utc.isoformat().replace('+00:00', 'Z'))
 except (ValueError, OverflowError) as error:
     sys.exit('ERROR: ' + str(error))
 PY
 }
 
-# This med build registers `query wupgrade pending`. An unknown subcommand is
-# parsed by the parent, which does not accept --node. Empty height plans and
-# unknown applied names are errors on this CLI, not empty JSON documents.
+# Autocli names this `query wupgrade pending-time-upgrade`. An unknown
+# subcommand is parsed by the parent, which does not accept --node. Empty
+# height plans and unknown applied names are errors on this CLI, not empty
+# JSON documents.
 draft-by-time() {
     local version=$1 raw_time=$2 authority deposit period target info
-    query wupgrade pending > "$RESULT_DIR/pending-time-upgrade.json" || fail 'cannot query wupgrade pending; the chain and med CLI must support it'
+    query wupgrade pending-time-upgrade > "$RESULT_DIR/pending-time-upgrade.json" || fail 'cannot query wupgrade pending-time-upgrade; the chain and med CLI must support it'
     jq -e 'type == "object" and .plan == null' "$RESULT_DIR/pending-time-upgrade.json" >/dev/null || fail 'pending time plan exists or its response is invalid'
     if query upgrade plan > "$RESULT_DIR/upgrade-plan.json" 2>"$RESULT_DIR/upgrade-plan.err"; then
         jq -e 'type == "object" and .plan == null and .name == null' "$RESULT_DIR/upgrade-plan.json" >/dev/null || fail 'pending height plan exists or its response is invalid'
@@ -167,8 +182,10 @@ draft-by-time() {
         select(type == "string" and length > 0)' "$RESULT_DIR/gov-account.json") || fail 'cannot read the gov module address'
     deposit=$(proposal_deposit)
     period=$(jq -er '(.params.voting_period // .params.votingPeriod) | select(type == "string" and length > 0)' "$RESULT_DIR/gov-params.json") || fail 'cannot read the governance voting period'
-    target=$(upgrade_target_utc "$raw_time" "$period")
     info=$(proposal_info)
+    # The preceding RPC queries can take several blocks.
+    refresh_status draft-by-time
+    target=$(upgrade_target_utc "$raw_time" "$CURRENT_BLOCK_TIME" "$period")
     jq -n --arg version "$version" --arg target "$target" --arg authority "$authority" --arg info "$info" --arg deposit "$deposit" '{
         messages: [{"@type": "/metaearth.wupgrade.MsgScheduleTimeUpgrade", authority: $authority,
                     plan: {name: $version, target_time: $target, info: $info}}],
@@ -209,7 +226,7 @@ propose() { submit_upgrade_proposal draft propose "$@"; }
 propose-by-time() { submit_upgrade_proposal draft-by-time propose-by-time "$@"; }
 
 submit_upgrade_proposal() {
-    local draft_command=$1 label=$2 id
+    local draft_command=$1 label=$2 id proposal end
     shift 2
     require_key val1
     "$draft_command" "$@"
@@ -219,7 +236,19 @@ submit_upgrade_proposal() {
         unique | select(length == 1) | .[0] | select(test("^[1-9][0-9]*$"))' "$COMMITTED_TX") ||
         fail "proposal already committed; inspect $COMMITTED_TX for its ID; do not resubmit"
     printf 'proposal_id=%s\n' "$id"
-    query gov proposal "$id"
+    proposal=$(query gov proposal "$id") || fail "proposal $id already committed; cannot query it; do not resubmit"
+    printf '%s\n' "$proposal"
+    if [[ $label == propose-by-time ]]; then
+        # A partial initial deposit has no voting deadline yet.
+        if jq -e '(.proposal // .).status | tostring | . == "PROPOSAL_STATUS_DEPOSIT_PERIOD" or . == "1"' <<< "$proposal" >/dev/null; then
+            printf 'Proposal %s is awaiting deposits; check voting_end_time when voting starts.\n' "$id" >&2
+            return 0
+        fi
+        # Older nodes may accept a target that expired while waiting for inclusion.
+        end=$(jq -er '(.proposal // .) | .voting_end_time // .votingEndTime // empty' <<< "$proposal") ||
+            fail "proposal $id already committed but voting_end_time is unavailable; check its deposit/status before voting; do not resubmit"
+        upgrade_target_utc "$2" "$end" || fail "proposal $id already committed; do not vote for it or automatically resubmit"
+    fi
 }
 
 vote() {
