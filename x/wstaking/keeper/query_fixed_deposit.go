@@ -193,18 +193,13 @@ func (k *Keeper) FixedDepositByTokenId(goCtx context.Context, req *types.QueryFi
 	if err != nil {
 		return nil, err
 	}
-	response := &types.QueryFixedDepositByTokenIdResponse{
-		Nft:            &token,
-		Owner:          k.nftKeeper.GetOwner(ctx, token.ClassId, token.Id).String(),
-		Status:         data.Status,
-		FixedDepositId: data.FixedDepositId,
+	deposit, found := k.GetFixedDeposit(ctx, data.FixedDepositId)
+	if !found || deposit.Account != token.Id || deposit.Account != wnfttypes.FixedDepositTokenID(deposit.Id) {
+		return nil, types.ErrInvalidFixedDepositNft.Wrap("nft has no matching deposit")
 	}
-	if data.Status == wnfttypes.FixedDepositNftUnredeemed {
-		deposit, found := k.GetFixedDeposit(ctx, data.FixedDepositId)
-		if !found || deposit.Account != token.Id || deposit.Account != wnfttypes.FixedDepositTokenID(deposit.Id) {
-			return nil, types.ErrInvalidFixedDepositNft.Wrap("unredeemed nft has no matching deposit")
-		}
-		response.FixedDeposit = &deposit
-	}
-	return response, nil
+	return &types.QueryFixedDepositByTokenIdResponse{
+		Nft:          &token,
+		Owner:        k.nftKeeper.GetOwner(ctx, token.ClassId, token.Id).String(),
+		FixedDeposit: &deposit,
+	}, nil
 }

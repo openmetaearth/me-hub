@@ -582,18 +582,9 @@ export interface WstakingQueryFixedDepositTotalAmountResponse {
   amount?: V1Beta1Coin;
 }
 
-export enum WnftFixedDepositNftStatus {
-  UNSPECIFIED = "UNSPECIFIED",
-  UNREDEEMED = "UNREDEEMED",
-  REDEEMED = "REDEEMED",
-}
-
 export interface WstakingQueryFixedDepositByTokenIdResponse {
   nft?: { class_id?: string; id?: string; uri?: string; uri_hash?: string; data?: ProtobufAny };
   owner?: string;
-  status?: WnftFixedDepositNftStatus;
-  /** @format uint64 */
-  fixed_deposit_id?: string;
   fixed_deposit?: MetaearthwstakingFixedDeposit;
 }
 

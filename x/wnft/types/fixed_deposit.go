@@ -11,15 +11,13 @@ import (
 const (
 	FixedDepositCertificateClassID = "fixed-deposit-certificate"
 	FixedDepositTokenPrefix        = "fd-"
-	FixedDepositNftUnredeemed      = FixedDepositNftStatus_UNREDEEMED
-	FixedDepositNftRedeemed        = FixedDepositNftStatus_REDEEMED
 )
 
 func FixedDepositCertificateClass() nft.Class {
 	return nft.Class{
 		Id:          FixedDepositCertificateClassID,
-		Name:        "Fixed Deposit Certificate",
-		Symbol:      "FDC",
+		Name:        "Staking_Receipt_NFT",
+		Symbol:      "SR",
 		Description: "Transferable certificate for the principal and interest of a fixed deposit.",
 	}
 }

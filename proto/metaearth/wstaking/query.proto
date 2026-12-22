@@ -12,7 +12,6 @@ import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
-import "metaearth/wnft/data.proto";
 import "metaearth/wstaking/fixed_deposit.proto";
 import "metaearth/wstaking/record.proto";
 import "metaearth/wstaking/region.proto";
@@ -188,9 +187,6 @@ message QueryFixedDepositByTokenIdRequest {
 message QueryFixedDepositByTokenIdResponse {
   cosmos.nft.v1beta1.NFT nft = 1;
   string owner = 2;
-  metaearth.wnft.FixedDepositNftStatus status = 3;
-  uint64 fixed_deposit_id = 4;
-  // Absent after redemption; the NFT itself remains transferable.
   FixedDeposit fixed_deposit = 5;
 }
 

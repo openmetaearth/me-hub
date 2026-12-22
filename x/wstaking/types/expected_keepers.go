@@ -54,7 +54,7 @@ type NFTKeeper interface {
 	Mint(ctx context.Context, token nft.NFT, receiver sdk.AccAddress) error
 	GetNFT(ctx context.Context, classID, nftID string) (nft.NFT, bool)
 	GetOwner(ctx context.Context, classID, nftID string) sdk.AccAddress
-	Update(ctx context.Context, token nft.NFT) error
+	Burn(ctx context.Context, classID, nftID string) error
 }
 
 type KycKeeper interface {
