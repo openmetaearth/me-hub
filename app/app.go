@@ -58,6 +58,7 @@ import (
 	v3rc2 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc2"
 	v3rc3 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc3"
 	v3rc4 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc4"
+	v3rc6 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc6"
 	"github.com/openmetaearth/me-hub/docs"
 	"github.com/openmetaearth/me-hub/internal/pruning"
 	metypes "github.com/openmetaearth/me-hub/types"
@@ -84,6 +85,7 @@ var (
 		v3rc2.Upgrade,
 		v3rc3.Upgrade,
 		v3rc4.Upgrade,
+		v3rc6.Upgrade,
 	}
 )
 

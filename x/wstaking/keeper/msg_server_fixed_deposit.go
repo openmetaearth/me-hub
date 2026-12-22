@@ -250,9 +250,6 @@ func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWit
 		if err != nil {
 			return nil, err
 		}
-		if nftData.Status != wnfttypes.FixedDepositNftUnredeemed {
-			return nil, types.ErrInvalidFixedDepositNft.Wrap("fixed deposit nft is not unredeemed")
-		}
 		if k.nftKeeper.GetOwner(ctx, depositNft.ClassId, depositNft.Id).String() != msg.Account {
 			return nil, sdkerrors.ErrUnauthorized.Wrapf("%s is not the %s nft holder", msg.Account, depositNft.Id)
 		}
@@ -349,9 +346,8 @@ func (k MsgServer) WithdrawFixedDeposit(goCtx context.Context, msg *types.MsgWit
 	}
 
 	if nftFound {
-		nftData.Status = wnfttypes.FixedDepositNftRedeemed
-		if err = k.updateFixedDepositNft(ctx, depositNft, &nftData); err != nil {
-			return nil, err
+		if err = k.nftKeeper.Burn(ctx, depositNft.ClassId, depositNft.Id); err != nil {
+			return nil, types.ErrDoFixedWithDraw.Wrapf("burn fixed deposit nft (%s) error (%s)", depositNft.Id, err)
 		}
 		ctx.EventManager().EmitEvent(sdk.NewEvent(types.EventTypeRedeemFixedDepositNft,
 			sdk.NewAttribute(types.AttributeKeyId, strconv.FormatUint(msg.Id, 10)),

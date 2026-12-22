@@ -17846,19 +17846,6 @@ paths:
                 description: NFT defines the NFT.
               owner:
                 type: string
-              status:
-                type: string
-                enum:
-                  - UNSPECIFIED
-                  - UNREDEEMED
-                  - REDEEMED
-                default: UNSPECIFIED
-                description: >-
-                  FixedDepositNftStatus records whether the associated deposit
-                  has been redeemed.
-              fixed_deposit_id:
-                type: string
-                format: uint64
               fixed_deposit:
                 type: object
                 properties:
@@ -17908,7 +17895,6 @@ paths:
                     format: int64
                   rate:
                     type: string
-                description: Absent after redemption; the NFT itself remains transferable.
         default:
           description: An unexpected error response.
           schema:
@@ -83428,16 +83414,6 @@ definitions:
     description: >-
       QueryDelegationResponse is response type for the Query/Delegation RPC
       method.
-  metaearth.wnft.FixedDepositNftStatus:
-    type: string
-    enum:
-      - UNSPECIFIED
-      - UNREDEEMED
-      - REDEEMED
-    default: UNSPECIFIED
-    description: >-
-      FixedDepositNftStatus records whether the associated deposit has been
-      redeemed.
   metaearth.wstaking.FIXED_DEPOSIT_CFG_STATUS:
     type: string
     enum:
@@ -84107,19 +84083,6 @@ definitions:
         description: NFT defines the NFT.
       owner:
         type: string
-      status:
-        type: string
-        enum:
-          - UNSPECIFIED
-          - UNREDEEMED
-          - REDEEMED
-        default: UNSPECIFIED
-        description: >-
-          FixedDepositNftStatus records whether the associated deposit has been
-          redeemed.
-      fixed_deposit_id:
-        type: string
-        format: uint64
       fixed_deposit:
         type: object
         properties:
@@ -84169,7 +84132,6 @@ definitions:
             format: int64
           rate:
             type: string
-        description: Absent after redemption; the NFT itself remains transferable.
   metaearth.wstaking.QueryFixedDepositCfgByTermResponse:
     type: object
     properties:

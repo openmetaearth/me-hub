@@ -83,6 +83,7 @@ func TestV3UpgradePreservesV2RegionGovState(t *testing.T) {
 	require.Equal(t, uint64(1), fromVM[regiongovtypes.ModuleName], "v2.0.18 regiongov must be an existing module")
 
 	handler := v3.Upgrade.CreateHandler(meApp.ModuleManager(), meApp.Configurator(), &upgrades.UpgradeKeepers{
+		WNFTKeeper:        meApp.WNFTKeeper,
 		AccountKeeper:     &meApp.AccountKeeper,
 		GovKeeper:         meApp.GovKeeper,
 		RollappKeeper:     meApp.RollappKeeper,

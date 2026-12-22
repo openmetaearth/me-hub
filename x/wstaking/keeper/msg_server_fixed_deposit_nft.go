@@ -79,7 +79,6 @@ func (k *Keeper) mintFixedDepositNft(ctx sdk.Context, depositId uint64, regionId
 	}
 	data, err := codectypes.NewAnyWithValue(&wnfttypes.FixedDepositNftData{
 		SettlementRegionId: regionId,
-		Status:             wnfttypes.FixedDepositNftUnredeemed,
 		FixedDepositId:     depositId,
 	})
 	if err != nil {
@@ -94,7 +93,7 @@ func (k *Keeper) mintFixedDepositNft(ctx sdk.Context, depositId uint64, regionId
 	}, owner)
 }
 
-// getFixedDepositNft validates protocol data without depending on a current holder's KYC.
+// getFixedDepositNft validates a fixed deposit NFT without requiring holder KYC.
 func (k *Keeper) getFixedDepositNft(ctx sdk.Context, tokenID string) (nft.NFT, wnfttypes.FixedDepositNftData, error) {
 	var data wnfttypes.FixedDepositNftData
 	depositId, err := wnfttypes.ParseFixedDepositTokenID(tokenID)
@@ -105,25 +104,18 @@ func (k *Keeper) getFixedDepositNft(ctx sdk.Context, tokenID string) (nft.NFT, w
 	if !found {
 		return token, data, types.ErrInvalidFixedDepositNft.Wrap("NFT not found")
 	}
+	if token.Data == nil || token.Data.TypeUrl != codectypes.MsgTypeURL(&data) {
+		return token, data, types.ErrInvalidFixedDepositNft.Wrap("invalid NFT data type")
+	}
 	err = k.cdc.Unmarshal(token.Data.Value, &data)
 	if err != nil {
 		return token, data, types.ErrInvalidFixedDepositNft.Wrap(err.Error())
 	}
 	if data.FixedDepositId != depositId || data.SettlementRegionId == "" ||
-		(data.Status != wnfttypes.FixedDepositNftUnredeemed && data.Status != wnfttypes.FixedDepositNftRedeemed) ||
 		k.nftKeeper.GetOwner(ctx, token.ClassId, token.Id).Empty() {
-		return token, data, types.ErrInvalidFixedDepositNft.Wrap("invalid NFT association or status")
+		return token, data, types.ErrInvalidFixedDepositNft.Wrap("invalid NFT association")
 	}
 	return token, data, nil
-}
-
-func (k *Keeper) updateFixedDepositNft(ctx sdk.Context, token nft.NFT, data *wnfttypes.FixedDepositNftData) error {
-	packed, err := codectypes.NewAnyWithValue(data)
-	if err != nil {
-		return err
-	}
-	token.Data = packed
-	return k.nftKeeper.Update(ctx, token)
 }
 
 func (k *Keeper) getFixedDepositRegion(ctx sdk.Context, deposit types.FixedDeposit) (string, error) {
@@ -134,9 +126,6 @@ func (k *Keeper) getFixedDepositRegion(ctx sdk.Context, deposit types.FixedDepos
 		_, data, err := k.getFixedDepositNft(ctx, deposit.Account)
 		if err != nil {
 			return "", err
-		}
-		if data.Status != wnfttypes.FixedDepositNftUnredeemed {
-			return "", types.ErrInvalidFixedDepositNft.Wrap("redeemed nft still has a deposit")
 		}
 		return data.SettlementRegionId, nil
 	}

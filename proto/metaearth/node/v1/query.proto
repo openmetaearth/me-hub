@@ -7,7 +7,8 @@ option go_package = "github.com/openmetaearth/me-hub/types/node";
 
 // Query reports local node storage, not consensus state or historical settings.
 service Query {
-  // Pruning returns the most recent bounded scan of committed application state.
+  // Pruning returns the most recent bounded scan of committed application
+  // state.
   rpc Pruning(QueryPruningRequest) returns (QueryPruningResponse) {
     option (google.api.http).get = "/mehub/node/v1/pruning";
   }
@@ -24,9 +25,11 @@ message QueryPruningRequest {
 message QueryPruningResponse {
   string chain_id = 1;
   string moniker = 2;
-  // The following heights are from the last successful check, not the block store.
+  // The following heights are from the last successful check, not the block
+  // store.
   int64 latest_height = 3;
-  // Oldest height confirmed loadable by the scan. Sparse histories may have older states.
+  // Oldest height confirmed loadable by the scan. Sparse histories may have
+  // older states.
   int64 earliest_available_height = 4;
   // Estimates assuming prefix pruning; zero when a gap was detected.
   int64 earliest_continuous_height = 5;

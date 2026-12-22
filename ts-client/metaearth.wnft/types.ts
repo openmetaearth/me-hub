@@ -11,4 +11,4 @@ export {
     NftList,
     
  }
-export { FixedDepositNftData, FixedDepositNftStatus } from "./types/metaearth/wnft/data";
+export { FixedDepositNftData } from "./types/metaearth/wnft/data";

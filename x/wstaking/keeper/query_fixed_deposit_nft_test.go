@@ -29,6 +29,17 @@ func (s *KeeperTestSuite) TestQueryFixedDepositNft() {
 			},
 		},
 		{
+			name: "rejects receipt without a matching deposit",
+			run: func() {
+				owner := s.prepareNftFixedDeposit()
+				created, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), sdk.NewInt64Coin("umec", 100_000_000), 30, receiptInfo()))
+				s.Require().NoError(err)
+				s.Keeper().RemoveFixedDeposit(s.Ctx, created.Id)
+				_, err = s.Keeper().FixedDepositByTokenId(s.Ctx, &types.QueryFixedDepositByTokenIdRequest{TokenId: created.TokenId})
+				s.Require().ErrorIs(err, types.ErrInvalidFixedDepositNft)
+			},
+		},
+		{
 			name: "rejects invalid receipt association",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
@@ -37,7 +48,7 @@ func (s *KeeperTestSuite) TestQueryFixedDepositNft() {
 				bound, err := s.msgServer.BindFixedDepositNft(s.Ctx, types.NewMsgBindFixedDepositNft(owner.String(), created.Id, receiptInfo()))
 				s.Require().NoError(err)
 				token, _ := s.App.WNFTKeeper.GetNFT(s.Ctx, wnfttypes.FixedDepositCertificateClassID, bound.TokenId)
-				token.Data, err = codectypes.NewAnyWithValue(&wnfttypes.FixedDepositNftData{FixedDepositId: created.Id + 1, SettlementRegionId: types.MeEarthRegionId, Status: wnfttypes.FixedDepositNftUnredeemed})
+				token.Data, err = codectypes.NewAnyWithValue(&wnfttypes.FixedDepositNftData{FixedDepositId: created.Id + 1, SettlementRegionId: types.MeEarthRegionId})
 				s.Require().NoError(err)
 				s.Require().NoError(s.App.WNFTKeeper.Update(s.Ctx, token))
 				_, err = s.Keeper().FixedDepositByTokenId(s.Ctx, &types.QueryFixedDepositByTokenIdRequest{TokenId: bound.TokenId})

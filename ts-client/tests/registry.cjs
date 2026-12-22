@@ -126,13 +126,14 @@ for (const fixedDepositId of [0, 4294967305]) {
 }
 const receipt = require("../metaearth.wstaking/types/metaearth/wnft/data.ts");
 const receiptQuery = require("../metaearth.wstaking/types/metaearth/wstaking/query.ts");
-for (const status of [1, 2]) {
-  const data = receipt.FixedDepositNftData.fromPartial({ fixedDepositId: 0, settlementRegionId: "usa", status });
+for (const fixedDepositId of [0, 12]) {
+  const data = receipt.FixedDepositNftData.fromPartial({ fixedDepositId, settlementRegionId: "usa" });
+  const tokenId = `fd-${fixedDepositId}`;
   assert.deepEqual(receipt.FixedDepositNftData.decode(receipt.FixedDepositNftData.encode(data).finish()), data);
   const response = receiptQuery.QueryFixedDepositByTokenIdResponse.fromPartial({
-    nft: { classId: "fixed-deposit-certificate", id: "fd-0", uri: "ipfs://receipt", data: { typeUrl: "/metaearth.wnft.FixedDepositNftData", value: receipt.FixedDepositNftData.encode(data).finish() } },
-    owner: "me1holder", fixedDepositId: 0, status,
-    fixedDeposit: status === 1 ? { id: 0, account: "fd-0", term: 30 } : undefined,
+    nft: { classId: "fixed-deposit-certificate", id: tokenId, uri: "ipfs://receipt", data: { typeUrl: "/metaearth.wnft.FixedDepositNftData", value: receipt.FixedDepositNftData.encode(data).finish() } },
+    owner: "me1holder",
+    fixedDeposit: { id: fixedDepositId, account: tokenId, term: 30 },
   });
   assert.deepEqual(receiptQuery.QueryFixedDepositByTokenIdResponse.decode(receiptQuery.QueryFixedDepositByTokenIdResponse.encode(response).finish()), response);
 }
