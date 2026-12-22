@@ -75,9 +75,11 @@ func (m *QueryPruningRequest) GetDetail() bool {
 type QueryPruningResponse struct {
 	ChainId string `protobuf:"bytes,1,opt,name=chain_id,json=chainId,proto3" json:"chain_id,omitempty"`
 	Moniker string `protobuf:"bytes,2,opt,name=moniker,proto3" json:"moniker,omitempty"`
-	// The following heights are from the last successful check, not the block store.
+	// The following heights are from the last successful check, not the block
+	// store.
 	LatestHeight int64 `protobuf:"varint,3,opt,name=latest_height,json=latestHeight,proto3" json:"latest_height,omitempty"`
-	// Oldest height confirmed loadable by the scan. Sparse histories may have older states.
+	// Oldest height confirmed loadable by the scan. Sparse histories may have
+	// older states.
 	EarliestAvailableHeight int64 `protobuf:"varint,4,opt,name=earliest_available_height,json=earliestAvailableHeight,proto3" json:"earliest_available_height,omitempty"`
 	// Estimates assuming prefix pruning; zero when a gap was detected.
 	EarliestContinuousHeight int64             `protobuf:"varint,5,opt,name=earliest_continuous_height,json=earliestContinuousHeight,proto3" json:"earliest_continuous_height,omitempty"`
@@ -577,7 +579,8 @@ const _ = grpc.SupportPackageIsVersion4
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type QueryClient interface {
-	// Pruning returns the most recent bounded scan of committed application state.
+	// Pruning returns the most recent bounded scan of committed application
+	// state.
 	Pruning(ctx context.Context, in *QueryPruningRequest, opts ...grpc.CallOption) (*QueryPruningResponse, error)
 	// StateAvailable checks a specific height, bypassing the scan cache.
 	StateAvailable(ctx context.Context, in *QueryStateAvailableRequest, opts ...grpc.CallOption) (*QueryStateAvailableResponse, error)
@@ -611,7 +614,8 @@ func (c *queryClient) StateAvailable(ctx context.Context, in *QueryStateAvailabl
 
 // QueryServer is the server API for Query service.
 type QueryServer interface {
-	// Pruning returns the most recent bounded scan of committed application state.
+	// Pruning returns the most recent bounded scan of committed application
+	// state.
 	Pruning(context.Context, *QueryPruningRequest) (*QueryPruningResponse, error)
 	// StateAvailable checks a specific height, bypassing the scan cache.
 	StateAvailable(context.Context, *QueryStateAvailableRequest) (*QueryStateAvailableResponse, error)
