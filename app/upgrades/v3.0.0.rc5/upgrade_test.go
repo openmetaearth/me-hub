@@ -8,6 +8,7 @@ import (
 	"cosmossdk.io/math"
 	"cosmossdk.io/x/nft"
 	upgradetypes "cosmossdk.io/x/upgrade/types"
+	abci "github.com/cometbft/cometbft/abci/types"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/stretchr/testify/require"
@@ -164,7 +165,8 @@ func TestV3RC5BurnRedeemedFixedDepositNFTs(t *testing.T) {
 func TestV3RC5InvalidReceiptRollsBackMigration(t *testing.T) {
 	a := apptesting.Setup(t)
 	defer a.Close()
-	ctx := a.NewContext(false).WithBlockTime(time.Unix(1700000000, 0).UTC())
+	blockTime := time.Unix(1700000000, 0).UTC()
+	ctx := a.NewContext(false).WithBlockTime(blockTime)
 	legacyClass := legacyFixedDepositClass()
 	classID := legacyClass.Id
 	require.NoError(t, a.WNFTKeeper.UpdateClass(ctx, legacyClass))
@@ -186,12 +188,31 @@ func TestV3RC5InvalidReceiptRollsBackMigration(t *testing.T) {
 			})
 		}
 	}
+	// Commit the legacy state before exercising the upgrade through BaseApp.
+	_, err := a.FinalizeBlock(&abci.RequestFinalizeBlock{Height: 1, Time: blockTime})
+	require.NoError(t, err)
+	_, err = a.Commit()
+	require.NoError(t, err)
+	lastCommit := a.LastCommitID()
+	ctx, err = a.CreateQueryContext(0, false)
+	require.NoError(t, err)
 	before := a.WNFTKeeper.GetNFTsOfClass(ctx, classID)
-	handler := v3rc5.CreateUpgradeHandler(a.ModuleManager(), a.Configurator(), &upgrades.UpgradeKeepers{
-		WNFTKeeper: a.WNFTKeeper, StakingKeeper: a.StakingKeeper,
-	})
-	_, err := handler(ctx, upgradetypes.Plan{Name: v3rc5.UpgradeName}, a.ModuleManager().GetVersionMap())
+	require.Len(t, before, 3)
+
+	// Seed the upgrade plan as if governance had scheduled it in the previous block.
+	plan := upgradetypes.Plan{Name: v3rc5.UpgradeName, Height: 2}
+	require.NoError(t, a.UpgradeKeeper.ScheduleUpgrade(a.NewUncachedContext(false, ctx.BlockHeader()), plan))
+	res, err := a.FinalizeBlock(&abci.RequestFinalizeBlock{Height: plan.Height, Time: blockTime.Add(time.Second)})
 	require.ErrorContains(t, err, "redeemed fixed deposit nft fd-2 still has a deposit")
+	require.Nil(t, res)
+	require.Equal(t, lastCommit, a.LastCommitID())
+
+	// The failed block's writes are not visible in the latest committed state.
+	ctx, err = a.CreateQueryContext(0, false)
+	require.NoError(t, err)
+	done, err := a.UpgradeKeeper.GetDoneHeight(ctx, plan.Name)
+	require.NoError(t, err)
+	require.Zero(t, done)
 	class, found := a.WNFTKeeper.GetClass(ctx, classID)
 	require.True(t, found)
 	require.Equal(t, legacyClass, class)
