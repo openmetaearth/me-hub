@@ -1,4 +1,4 @@
-package v3rc5_test
+package v3rc6_test
 
 import (
 	"testing"
@@ -16,7 +16,7 @@ import (
 
 	"github.com/openmetaearth/me-hub/app/apptesting"
 	"github.com/openmetaearth/me-hub/app/upgrades"
-	v3rc5 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc5"
+	v3rc6 "github.com/openmetaearth/me-hub/app/upgrades/v3.0.0.rc6"
 	wnfttypes "github.com/openmetaearth/me-hub/x/wnft/types"
 	stakingtypes "github.com/openmetaearth/me-hub/x/wstaking/types"
 )
@@ -31,7 +31,7 @@ func legacyFixedDepositClass() nft.Class {
 	}
 }
 
-func TestV3RC5BurnRedeemedFixedDepositNFTs(t *testing.T) {
+func TestV3RC6BurnRedeemedFixedDepositNFTs(t *testing.T) {
 	a := apptesting.Setup(t)
 	defer a.Close()
 	blockTime := time.Unix(1700000000, 0).UTC()
@@ -45,7 +45,7 @@ func TestV3RC5BurnRedeemedFixedDepositNFTs(t *testing.T) {
 	require.NoError(t, a.WNFTKeeper.SaveClass(ctx, otherClass))
 	require.NotEqual(t, legacyClass, wnfttypes.FixedDepositCertificateClass())
 
-	// Model the state left by the pre-RC5 withdrawal flow: paid receipts have
+	// Model the state left by the pre-RC6 withdrawal flow: paid receipts have
 	// REDEEMED data and their deposit records have already been removed.
 	mintReceipt := func(class, tokenID string, depositID, state uint64) {
 		t.Helper()
@@ -83,7 +83,8 @@ func TestV3RC5BurnRedeemedFixedDepositNFTs(t *testing.T) {
 
 	vm := a.ModuleManager().GetVersionMap()
 	require.NoError(t, a.UpgradeKeeper.SetModuleVersionMap(ctx, vm))
-	plan := upgradetypes.Plan{Name: v3rc5.UpgradeName, Height: 105}
+	// Use the literal name submitted in the software upgrade proposal.
+	plan := upgradetypes.Plan{Name: v3rc6.UpgradeName, Height: 105}
 	require.True(t, a.UpgradeKeeper.HasHandler(plan.Name))
 	require.NoError(t, a.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
 	before := a.WNFTKeeper.GetNFTsOfClass(ctx, classID)
@@ -150,7 +151,7 @@ func TestV3RC5BurnRedeemedFixedDepositNFTs(t *testing.T) {
 
 	// Re-executing the migration must leave the migrated receipts intact.
 	migrated := a.WNFTKeeper.GetNFTsOfClass(ctx, classID)
-	handler := v3rc5.CreateUpgradeHandler(a.ModuleManager(), a.Configurator(), &upgrades.UpgradeKeepers{
+	handler := v3rc6.CreateUpgradeHandler(a.ModuleManager(), a.Configurator(), &upgrades.UpgradeKeepers{
 		WNFTKeeper: a.WNFTKeeper, StakingKeeper: a.StakingKeeper,
 	})
 	_, err = handler(ctx, plan, vm)
@@ -162,7 +163,7 @@ func TestV3RC5BurnRedeemedFixedDepositNFTs(t *testing.T) {
 	require.Equal(t, uint64(2), a.WNFTKeeper.GetTotalSupply(ctx, classID))
 }
 
-func TestV3RC5InvalidReceiptRollsBackMigration(t *testing.T) {
+func TestV3RC6InvalidReceiptRollsBackMigration(t *testing.T) {
 	a := apptesting.Setup(t)
 	defer a.Close()
 	blockTime := time.Unix(1700000000, 0).UTC()
@@ -200,7 +201,7 @@ func TestV3RC5InvalidReceiptRollsBackMigration(t *testing.T) {
 	require.Len(t, before, 3)
 
 	// Seed the upgrade plan as if governance had scheduled it in the previous block.
-	plan := upgradetypes.Plan{Name: v3rc5.UpgradeName, Height: 2}
+	plan := upgradetypes.Plan{Name: v3rc6.UpgradeName, Height: 2}
 	require.NoError(t, a.UpgradeKeeper.ScheduleUpgrade(a.NewUncachedContext(false, ctx.BlockHeader()), plan))
 	res, err := a.FinalizeBlock(&abci.RequestFinalizeBlock{Height: plan.Height, Time: blockTime.Add(time.Second)})
 	require.ErrorContains(t, err, "redeemed fixed deposit nft fd-2 still has a deposit")

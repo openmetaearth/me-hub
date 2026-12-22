@@ -1,4 +1,4 @@
-package v3rc5
+package v3rc6
 
 import (
 	"context"
@@ -105,7 +105,7 @@ func migrateFixedDepositNFTs(ctx sdk.Context, keepers *upgrades.UpgradeKeepers) 
 }
 
 // readLegacyStatus reads field 3 from the original protobuf Any.Value. The
-// historical enum is deliberately private to RC5 so the current schema can
+// historical enum is deliberately private to RC6 so the current schema can
 // contain only the two deposit links.
 func readLegacyStatus(raw []byte) (status uint64, found bool, err error) {
 	for len(raw) > 0 {
