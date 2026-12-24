@@ -51,6 +51,9 @@ func (k MsgServer) BindFixedDepositNft(goCtx context.Context, msg *types.MsgBind
 	if !ctx.BlockTime().Before(deposit.EndTime) {
 		return nil, types.ErrBindFixedDepositNft.Wrap("deposit has already matured")
 	}
+	if err := types.ValidateFixedDepositNftPrincipal(deposit.Principal); err != nil {
+		return nil, types.ErrBindFixedDepositNft.Wrap(err.Error())
+	}
 	regionId, err := k.MustGetKycRegionIdByAccount(ctx, msg.Account)
 	if err != nil {
 		return nil, err

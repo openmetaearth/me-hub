@@ -17,7 +17,7 @@ func (s *KeeperTestSuite) TestQueryFixedDepositNft() {
 			name: "queries receipt at maturity through gRPC",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
-				created, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), sdk.NewInt64Coin("umec", 1_000_000), 30, receiptInfo()))
+				created, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), sdk.NewInt64Coin("umec", 100_000_000), 30, receiptInfo()))
 				s.Require().NoError(err)
 				deposit, _ := s.Keeper().GetFixedDeposit(s.Ctx, created.Id)
 				s.Ctx = s.Ctx.WithBlockTime(deposit.EndTime)
@@ -59,8 +59,10 @@ func (s *KeeperTestSuite) TestQueryFixedDepositNft() {
 			name: "token account index matches exactly",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
+				principal := sdk.NewInt64Coin("umec", 100_000_000)
+				s.FundAcc(owner, sdk.NewCoins(principal))
 				for i := 0; i < 11; i++ {
-					_, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), sdk.NewInt64Coin("umec", 1_000_000), 30, receiptInfo()))
+					_, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), principal, 30, receiptInfo()))
 					s.Require().NoError(err)
 				}
 				deposits, err := s.Keeper().GetFixedDepositByAcct(s.Ctx, "fd-1")

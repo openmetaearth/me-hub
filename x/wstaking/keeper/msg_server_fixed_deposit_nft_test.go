@@ -42,11 +42,30 @@ func (s *KeeperTestSuite) TestDoFixedDepositNft() {
 		run  func()
 	}{
 		{
-			name: "shared ID sequence and account index",
+			name: "rejects principal one umec below minimum without writes",
+			run: func() {
+				owner := s.prepareNftFixedDeposit()
+				principal := sdk.NewInt64Coin("umec", 99_999_999)
+				balance := s.App.BankKeeper.GetBalance(s.Ctx, owner, principal.Denom)
+				id := s.Keeper().GetFixedDepositCount(s.Ctx)
+
+				_, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), principal, 30, receiptInfo()))
+				s.Require().ErrorIs(err, types.ErrDoFixedDeposit)
+				s.Require().ErrorContains(err, "at least 1 mec")
+				s.Require().Equal(balance, s.App.BankKeeper.GetBalance(s.Ctx, owner, principal.Denom))
+				s.Require().Equal(id, s.Keeper().GetFixedDepositCount(s.Ctx))
+				_, found := s.Keeper().GetFixedDeposit(s.Ctx, id)
+				s.Require().False(found)
+				_, found = s.App.WNFTKeeper.GetNFT(s.Ctx, wnfttypes.FixedDepositCertificateClassID, wnfttypes.FixedDepositTokenID(id))
+				s.Require().False(found)
+			},
+		},
+		{
+			name: "accepts exactly one mec and shares ID sequence",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
 				principal := sdk.NewInt64Coin("umec", 100_000_000)
-				ordinary, err := s.msgServer.DoFixedDeposit(s.Ctx, types.NewMsgDoFixedDeposit(owner.String(), principal, 30))
+				ordinary, err := s.msgServer.DoFixedDeposit(s.Ctx, types.NewMsgDoFixedDeposit(owner.String(), sdk.NewInt64Coin("umec", 1_000_000), 30))
 				s.Require().NoError(err)
 				created, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), principal, 30, receiptInfo()))
 				s.Require().NoError(err)
@@ -66,7 +85,7 @@ func (s *KeeperTestSuite) TestDoFixedDepositNft() {
 			name: "creation event attributes",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
-				principal := sdk.NewInt64Coin("umec", 100_000_000)
+				principal := sdk.NewInt64Coin("umec", 100_000_001)
 				for _, nftDeposit := range []bool{false, true} {
 					s.Ctx = s.Ctx.WithEventManager(sdk.NewEventManager())
 					var id uint64
@@ -162,7 +181,35 @@ func (s *KeeperTestSuite) TestBindFixedDepositNft() {
 		run  func()
 	}{
 		{
-			name: "preserves terms when configuration changes",
+			name: "rejects principal one umec below minimum even with interest",
+			run: func() {
+				owner := s.prepareNftFixedDeposit()
+				principal := sdk.NewInt64Coin("umec", 99_999_999)
+				created, err := s.msgServer.DoFixedDeposit(s.Ctx, types.NewMsgDoFixedDeposit(owner.String(), principal, 30))
+				s.Require().NoError(err)
+				original, found := s.Keeper().GetFixedDeposit(s.Ctx, created.Id)
+				s.Require().True(found)
+				s.Require().True(original.Principal.Add(original.Interest).Amount.GTE(sdkmath.NewInt(100_000_000)))
+				tokenID := wnfttypes.FixedDepositTokenID(created.Id)
+
+				_, err = s.msgServer.BindFixedDepositNft(s.Ctx, types.NewMsgBindFixedDepositNft(owner.String(), created.Id, receiptInfo()))
+				s.Require().ErrorIs(err, types.ErrBindFixedDepositNft)
+				s.Require().ErrorContains(err, "at least 1 mec")
+				deposit, found := s.Keeper().GetFixedDeposit(s.Ctx, created.Id)
+				s.Require().True(found)
+				s.Require().Equal(original, deposit)
+				indexed, err := s.Keeper().GetFixedDepositByAcct(s.Ctx, owner.String())
+				s.Require().NoError(err)
+				s.Require().Equal([]types.FixedDeposit{original}, indexed)
+				indexed, err = s.Keeper().GetFixedDepositByAcct(s.Ctx, tokenID)
+				s.Require().NoError(err)
+				s.Require().Empty(indexed)
+				_, found = s.App.WNFTKeeper.GetNFT(s.Ctx, wnfttypes.FixedDepositCertificateClassID, tokenID)
+				s.Require().False(found)
+			},
+		},
+		{
+			name: "accepts exactly one mec and preserves terms when configuration changes",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
 				principal := sdk.NewInt64Coin("umec", 100_000_000)
@@ -208,12 +255,13 @@ func (s *KeeperTestSuite) TestBindFixedDepositNft() {
 			name: "rejects binding at maturity",
 			run: func() {
 				owner := s.prepareNftFixedDeposit()
-				created, err := s.msgServer.DoFixedDeposit(s.Ctx, types.NewMsgDoFixedDeposit(owner.String(), sdk.NewInt64Coin("umec", 1_000_000), 30))
+				created, err := s.msgServer.DoFixedDeposit(s.Ctx, types.NewMsgDoFixedDeposit(owner.String(), sdk.NewInt64Coin("umec", 100_000_000), 30))
 				s.Require().NoError(err)
 				deposit, _ := s.Keeper().GetFixedDeposit(s.Ctx, created.Id)
 				s.Ctx = s.Ctx.WithBlockTime(deposit.EndTime)
 				_, err = s.msgServer.BindFixedDepositNft(s.Ctx, types.NewMsgBindFixedDepositNft(owner.String(), created.Id, receiptInfo()))
 				s.Require().ErrorIs(err, types.ErrBindFixedDepositNft)
+				s.Require().ErrorContains(err, "deposit has already matured")
 			},
 		},
 	}
@@ -450,7 +498,7 @@ func (s *KeeperTestSuite) TestFixedDepositNftKycMigrationIsolation() {
 
 func (s *KeeperTestSuite) TestFixedDepositNftGenesisRoundTrip() {
 	owner := s.prepareNftFixedDeposit()
-	principal := sdk.NewInt64Coin("umec", 1_000_000)
+	principal := sdk.NewInt64Coin("umec", 100_000_000)
 	active, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), principal, 30, receiptInfo()))
 	s.Require().NoError(err)
 	redeemed, err := s.msgServer.DoFixedDepositNft(s.Ctx, types.NewMsgDoFixedDepositNft(owner.String(), principal, 30, receiptInfo()))

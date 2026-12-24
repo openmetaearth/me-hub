@@ -63,13 +63,18 @@ func (k MsgServer) createFixedDeposit(ctx sdk.Context, account string, principal
 	if !principal.Amount.IsPositive() {
 		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountNotPositive)
 	}
-	amountNormed, err := sdk.ParseCoinsNormalized(principal.String())
-	if err != nil {
-		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", err)
-	}
-	// minimum amount 0.01mec == 1000000umec
-	if amountNormed.AmountOf(params.BaseDenom).LT(sdkmath.NewInt(1000000)) {
-		return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountLessThanMin)
+	if nftDeposit {
+		if err := types.ValidateFixedDepositNftPrincipal(principal); err != nil {
+			return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrap(err.Error())
+		}
+	} else {
+		amountNormed, err := sdk.ParseCoinsNormalized(principal.String())
+		if err != nil {
+			return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", err)
+		}
+		if amountNormed.AmountOf(params.BaseDenom).LT(sdkmath.NewInt(1_000_000)) { // 0.01 mec
+			return types.FixedDeposit{}, types.Region{}, types.ErrDoFixedDeposit.Wrapf("fixed deposit amount error (%s)", types.ErrAmountLessThanMin)
+		}
 	}
 
 	duration, err := k.TermToDuration(term)
@@ -396,10 +401,10 @@ func (k MsgServer) DoFixedDepositForSctPrompt(goCtx context.Context, msg *types.
 	if err != nil {
 		return nil, errorsmod.Wrapf(types.ErrDoFixedDeposit, "do fixed deposit for sct prompt error (%s)", err.Error())
 	}
-	//storage
+	// storage
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	k.SetFixedDepositSctPromptIndex(ctx, resp.Id)
-	//
+
 	ctx.EventManager().EmitEvent(sdk.NewEvent(types.EventTypeDoFixedDepositForSctPrompt,
 		sdk.NewAttribute(types.AttributeKeyId, fmt.Sprintf("%d", resp.Id)),
 		sdk.NewAttribute(types.AttributeKeyBlockHeight, fmt.Sprintf("%d", ctx.BlockHeight())),

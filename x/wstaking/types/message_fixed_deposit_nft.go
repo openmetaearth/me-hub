@@ -1,22 +1,43 @@
 package types
 
 import (
+	"fmt"
+
 	errorsmod "cosmossdk.io/errors"
+	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
+	"github.com/openmetaearth/me-hub/app/params"
 	wnfttypes "github.com/openmetaearth/me-hub/x/wnft/types"
 )
 
 const (
 	TypeMsgDoFixedDepositNft   = "do_fixed_deposit_nft"
 	TypeMsgBindFixedDepositNft = "bind_fixed_deposit_nft"
+
+	minFixedDepositNftPrincipal = 100_000_000 // 1 mec in umec
 )
 
 var (
 	_ sdk.Msg = &MsgDoFixedDepositNft{}
 	_ sdk.Msg = &MsgBindFixedDepositNft{}
 )
+
+// ValidateFixedDepositNftPrincipal checks the minimum principal after denomination normalization.
+func ValidateFixedDepositNftPrincipal(principal sdk.Coin) error {
+	if err := principal.Validate(); err != nil {
+		return err
+	}
+	normalized, err := sdk.ParseCoinsNormalized(principal.String())
+	if err != nil {
+		return err
+	}
+	if normalized.AmountOf(params.BaseDenom).LT(sdkmath.NewInt(minFixedDepositNftPrincipal)) {
+		return fmt.Errorf("NFT fixed deposit principal must be at least 1 %s", params.DisplayDenom)
+	}
+	return nil
+}
 
 // ValidateFixedDepositNftInfo follows the URI metadata checks of MsgMintNFT.
 func ValidateFixedDepositNftInfo(info *FixedDepositNftInfo) error {
@@ -53,7 +74,7 @@ func (msg *MsgDoFixedDepositNft) ValidateBasic() error {
 	if _, err := sdk.AccAddressFromBech32(msg.Account); err != nil {
 		return errorsmod.Wrapf(sdkerrors.ErrInvalidAddress, "invalid account address (%s)", err)
 	}
-	if err := msg.Principal.Validate(); err != nil {
+	if err := ValidateFixedDepositNftPrincipal(msg.Principal); err != nil {
 		return err
 	}
 	return ValidateFixedDepositNftInfo(msg.NftInfo)
