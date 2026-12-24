@@ -16,6 +16,7 @@ import (
 	cryptocodec "github.com/evmos/ethermint/crypto/codec"
 	"github.com/evmos/ethermint/ethereum/eip712"
 	ethermint "github.com/evmos/ethermint/types"
+	evmtypes "github.com/evmos/ethermint/x/evm/types"
 	protov2 "google.golang.org/protobuf/proto"
 
 	"github.com/openmetaearth/me-hub/app/params"
@@ -33,6 +34,9 @@ func makeEncodingConfig() params.EncodingConfig {
 	// cosmossdk.io/api still marks MsgCreateValidator's signer as validator_address.
 	// Signing reads that descriptor, so override it with delegator_address.
 	signingOpts.DefineCustomGetSigners("cosmos.staking.v1beta1.MsgCreateValidator", delegatorAddressSigner(addrCodec))
+	// MsgEthereumTx derives its sender from the Ethereum signature, not a protobuf signer field.
+	evmSigner := evmtypes.MsgEthereumTxCustomGetSigner
+	signingOpts.DefineCustomGetSigners(evmSigner.MsgType, evmSigner.Fn)
 
 	interfaceRegistry, err := codectypes.NewInterfaceRegistryWithOptions(codectypes.InterfaceRegistryOptions{
 		ProtoFiles:     proto.HybridResolver,
