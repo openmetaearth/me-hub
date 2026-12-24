@@ -319,7 +319,7 @@ func (a *AppKeepers) InitKeepers(
 			a.keys[evmtypes.StoreKey],
 			a.tkeys[evmtypes.TransientKey],
 			authtypes.NewModuleAddress(govtypes.ModuleName),
-			a.AccountKeeper,
+			evmkeeper.NewContractAccountKeeper(a.AccountKeeper, a.keys[evmtypes.StoreKey]),
 			a.BankKeeper,
 			a.StakingKeeper,
 			a.FeeMarketKeeper,
