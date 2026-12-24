@@ -22,9 +22,9 @@ const DayPerYear uint64 = 365
 
 func (k MsgServer) TermToDuration(term int64) (time.Duration, error) {
 	// for formal environment
-	minutesPerDay := (24 * 60 * time.Minute)
+	// minutesPerDay := (24 * 60 * time.Minute)
 	// for test environment
-	// minutesPerDay := time.Minute
+	minutesPerDay := time.Minute
 
 	return time.Duration(int64(minutesPerDay) * term), nil
 }
