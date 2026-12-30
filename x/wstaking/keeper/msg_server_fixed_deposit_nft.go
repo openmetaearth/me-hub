@@ -70,7 +70,14 @@ func (k MsgServer) BindFixedDepositNft(goCtx context.Context, msg *types.MsgBind
 		sdk.NewAttribute(types.AttributeKeyId, strconv.FormatUint(deposit.Id, 10)),
 		sdk.NewAttribute(types.AttributeKeyTokenID, tokenID),
 		sdk.NewAttribute(types.AttributeKeyAccount, msg.Account),
-		sdk.NewAttribute(types.AttributeKeyRegionId, regionId)))
+		sdk.NewAttribute(types.AttributeKeyRegionId, regionId),
+		sdk.NewAttribute(types.AttributeKeyPrincipal, deposit.Principal.String()),
+		sdk.NewAttribute(types.AttributeKeyInterest, deposit.Interest.String()),
+		sdk.NewAttribute(types.AttributeKeyRate, deposit.Rate.String()),
+		sdk.NewAttribute(types.AttributeKeyStartTime, deposit.StartTime.String()),
+		sdk.NewAttribute(types.AttributeKeyEndTime, deposit.EndTime.String()),
+		sdk.NewAttribute(types.AttributeKeyTerm, strconv.FormatInt(deposit.Term, 10)),
+	))
 
 	return &types.MsgBindFixedDepositNftResponse{TokenId: tokenID}, nil
 }
