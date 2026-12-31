@@ -173,42 +173,60 @@ keeping the most recent '--keep-blocks' heights, then compact both databases.`,
 func resolvePruneEnv(cmd *cobra.Command, defaultNodeHome string) (home string, appBackend, cometBackend dbm.BackendType) {
 	serverCtx := sdkserver.GetServerContextFromCmd(cmd)
 
-	home, _ = cmd.Flags().GetString(flags.FlagHome)
-	if home == "" && serverCtx != nil && serverCtx.Config != nil {
-		home = serverCtx.Config.RootDir
-	}
-	if home == "" {
-		home = defaultNodeHome
-	}
+	homeFlag, _ := cmd.Flags().GetString(flags.FlagHome)
+	home = firstNonEmpty(homeFlag, serverCtxRootDir(serverCtx), defaultNodeHome)
 
-	var cometStr string
-	if flag := cmd.Flags().Lookup(flagPruneDBBackend); flag != nil && flag.Changed {
-		cometStr, _ = cmd.Flags().GetString(flagPruneDBBackend)
-	}
-	if cometStr == "" && serverCtx != nil && serverCtx.Config != nil {
-		cometStr = serverCtx.Config.DBBackend
-	}
-	if cometStr == "" && serverCtx != nil && serverCtx.Viper != nil {
-		cometStr = serverCtx.Viper.GetString("db_backend")
-	}
-	if cometStr == "" {
-		cometStr = string(dbm.GoLevelDBBackend)
-	}
-	cometBackend = dbm.BackendType(cometStr)
+	cometStr := firstNonEmpty(
+		changedStringFlag(cmd, flagPruneDBBackend),
+		serverCtxDBBackend(serverCtx),
+		serverCtxViperString(serverCtx, "db_backend"),
+		string(dbm.GoLevelDBBackend),
+	)
+	appStr := firstNonEmpty(
+		changedStringFlag(cmd, flagPruneAppDBBackend),
+		serverCtxViperString(serverCtx, flagPruneAppDBBackend),
+		cometStr,
+	)
 
-	var appStr string
-	if flag := cmd.Flags().Lookup(flagPruneAppDBBackend); flag != nil && flag.Changed {
-		appStr, _ = cmd.Flags().GetString(flagPruneAppDBBackend)
-	}
-	if appStr == "" && serverCtx != nil && serverCtx.Viper != nil {
-		appStr = serverCtx.Viper.GetString(flagPruneAppDBBackend)
-	}
-	if appStr == "" {
-		appStr = cometStr
-	}
-	appBackend = dbm.BackendType(appStr)
+	return home, dbm.BackendType(appStr), dbm.BackendType(cometStr)
+}
 
-	return home, appBackend, cometBackend
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func changedStringFlag(cmd *cobra.Command, name string) string {
+	if flag := cmd.Flags().Lookup(name); flag != nil && flag.Changed {
+		v, _ := cmd.Flags().GetString(name)
+		return v
+	}
+	return ""
+}
+
+func serverCtxRootDir(ctx *sdkserver.Context) string {
+	if ctx != nil && ctx.Config != nil {
+		return ctx.Config.RootDir
+	}
+	return ""
+}
+
+func serverCtxDBBackend(ctx *sdkserver.Context) string {
+	if ctx != nil && ctx.Config != nil {
+		return ctx.Config.DBBackend
+	}
+	return ""
+}
+
+func serverCtxViperString(ctx *sdkserver.Context, key string) string {
+	if ctx != nil && ctx.Viper != nil {
+		return ctx.Viper.GetString(key)
+	}
+	return ""
 }
 
 func buildPruneAppOpts(cmd *cobra.Command, home string, appBackend, cometBackend dbm.BackendType, opts pruningtypes.PruningOptions) *viper.Viper {
@@ -275,35 +293,80 @@ func resolvePruningOptions(cmd *cobra.Command, args []string) (pruningtypes.Prun
 	return sdkserver.GetPruningOptionsFromFlags(vp)
 }
 
-func runPruneApplication(cmd *cobra.Command, args []string, appCreator servertypes.AppCreator, defaultNodeHome string) error {
-	home, appBackend, cometBackend := resolvePruneEnv(cmd, defaultNodeHome)
+type appPruneConfig struct {
+	batchSize    int64
+	fromHeight   int64
+	compactEvery int64
+	skipCompact  bool
+	pruningOpts  pruningtypes.PruningOptions
+}
 
-	compactOnly, _ := cmd.Flags().GetBool(flagPruneCompactOnly)
-	if compactOnly {
-		dbTarget, _ := cmd.Flags().GetString(flagPruneDBTarget)
-		return compactDatabases(cmd, home, dbTarget, appBackend, cometBackend)
-	}
-
+func parseAppPruneConfig(cmd *cobra.Command, args []string) (appPruneConfig, error) {
 	batchSize, _ := cmd.Flags().GetInt64(flagPruneBatchSize)
 	if batchSize <= 0 {
-		return fmt.Errorf("--%s must be greater than 0, got %d", flagPruneBatchSize, batchSize)
+		return appPruneConfig{}, fmt.Errorf("--%s must be greater than 0, got %d", flagPruneBatchSize, batchSize)
 	}
 	fromHeight, _ := cmd.Flags().GetInt64(flagPruneFromHeight)
 	if fromHeight < 0 {
-		return fmt.Errorf("--%s must be >= 0, got %d", flagPruneFromHeight, fromHeight)
+		return appPruneConfig{}, fmt.Errorf("--%s must be >= 0, got %d", flagPruneFromHeight, fromHeight)
 	}
 	compactEvery, _ := cmd.Flags().GetInt64(flagPruneCompactEvery)
 	if compactEvery < 0 {
-		return fmt.Errorf("--%s must be >= 0, got %d", flagPruneCompactEvery, compactEvery)
+		return appPruneConfig{}, fmt.Errorf("--%s must be >= 0, got %d", flagPruneCompactEvery, compactEvery)
 	}
 	skipCompact, _ := cmd.Flags().GetBool(flagPruneSkipCompact)
 
 	pruningOpts, err := resolvePruningOptions(cmd, args)
 	if err != nil {
-		return err
+		return appPruneConfig{}, err
 	}
 
-	if pruningOpts.GetPruningStrategy() == pruningtypes.PruningNothing {
+	return appPruneConfig{
+		batchSize:    batchSize,
+		fromHeight:   fromHeight,
+		compactEvery: compactEvery,
+		skipCompact:  skipCompact,
+		pruningOpts:  pruningOpts,
+	}, nil
+}
+
+func resolvePruneStartHeight(cmd *cobra.Command, db dbm.DB, rootMultiStore *rootmulti.Store, fromHeight int64) (int64, error) {
+	if fromHeight > 0 {
+		return fromHeight, nil
+	}
+	earliest, err := findEarliestIAVLVersion(db, sortedStoreNames(rootMultiStore))
+	if err != nil {
+		return 0, fmt.Errorf("failed to detect earliest IAVL version: %w", err)
+	}
+	if earliest > 0 {
+		cmd.Printf("auto-detected earliest IAVL height: %d\n", earliest)
+	}
+	return earliest, nil
+}
+
+func compactDBWithLog(cmd *cobra.Command, db dbm.DB, name string) error {
+	cmd.Printf("compacting %s.db (this may take a while)...\n", name)
+	start := time.Now()
+	if err := db.Compact(nil, nil); err != nil {
+		return fmt.Errorf("failed to compact %s.db: %w", name, err)
+	}
+	cmd.Printf("%s.db compacted in %s\n", name, time.Since(start).Round(time.Millisecond))
+	return nil
+}
+
+func runPruneApplication(cmd *cobra.Command, args []string, appCreator servertypes.AppCreator, defaultNodeHome string) error {
+	home, appBackend, cometBackend := resolvePruneEnv(cmd, defaultNodeHome)
+
+	if compactOnly, _ := cmd.Flags().GetBool(flagPruneCompactOnly); compactOnly {
+		dbTarget, _ := cmd.Flags().GetString(flagPruneDBTarget)
+		return compactDatabases(cmd, home, dbTarget, appBackend, cometBackend)
+	}
+
+	cfg, err := parseAppPruneConfig(cmd, args)
+	if err != nil {
+		return err
+	}
+	if cfg.pruningOpts.GetPruningStrategy() == pruningtypes.PruningNothing {
 		cmd.Println("pruning strategy is 'nothing', nothing to delete")
 		return nil
 	}
@@ -315,34 +378,22 @@ func runPruneApplication(cmd *cobra.Command, args []string, appCreator servertyp
 	}
 
 	sizeBefore, _ := getDirSize(appDBPath)
-	cmd.Printf("opening application.db (%s, backend=%s, size=%s)\n",
-		appDBPath, appBackend, humanize.Bytes(uint64(maxInt64(sizeBefore, 0))))
+	cmd.Printf("opening application.db (%s, backend=%s, size=%s)\n", appDBPath, appBackend, humanizeSize(sizeBefore))
 
-	db, err := dbm.NewDB("application", appBackend, dataDir)
+	db, closeDB, err := openManagedDB("application", appBackend, dataDir)
 	if err != nil {
-		return fmt.Errorf("failed to open application.db: %w", err)
+		return err
 	}
-
-	closed := false
-	closeDB := func() error {
-		if closed {
-			return nil
-		}
-		closed = true
-		return db.Close()
-	}
-	defer func() {
-		_ = closeDB()
-	}()
+	defer func() { _ = closeDB() }()
 
 	latestHeight := rootmulti.GetLatestVersion(db)
 	if latestHeight <= 0 {
 		return fmt.Errorf("the database has no valid heights to prune, latest height: %d", latestHeight)
 	}
 
-	pruneEnd := latestHeight - int64(pruningOpts.KeepRecent)
+	pruneEnd := latestHeight - int64(cfg.pruningOpts.KeepRecent)
 	cmd.Printf("pruning options: strategy=%s, keep-recent=%d, latest-height=%d, prune-below=%d, batch-size=%d\n",
-		strategyName(pruningOpts), pruningOpts.KeepRecent, latestHeight, pruneEnd, batchSize)
+		strategyName(cfg.pruningOpts), cfg.pruningOpts.KeepRecent, latestHeight, pruneEnd, cfg.batchSize)
 
 	if pruneEnd <= 1 {
 		cmd.Println("no heights to prune")
@@ -350,56 +401,15 @@ func runPruneApplication(cmd *cobra.Command, args []string, appCreator servertyp
 	}
 
 	logger := log.NewTMLogger(log.NewSyncWriter(cmd.OutOrStdout()))
-	appOpts := buildPruneAppOpts(cmd, home, appBackend, cometBackend, pruningOpts)
-	application := appCreator(logger, db, nil, appOpts)
-	cms := application.CommitMultiStore()
-
-	rootMultiStore, ok := cms.(*rootmulti.Store)
+	appOpts := buildPruneAppOpts(cmd, home, appBackend, cometBackend, cfg.pruningOpts)
+	rootMultiStore, ok := appCreator(logger, db, nil, appOpts).CommitMultiStore().(*rootmulti.Store)
 	if !ok {
 		return errors.New("currently only supports pruning of rootmulti.Store")
 	}
 
-	storeNames := sortedStoreNames(rootMultiStore)
-	startHeight := fromHeight
-	if startHeight == 0 {
-		earliest, err := findEarliestIAVLVersion(db, storeNames)
-		if err != nil {
-			return fmt.Errorf("failed to detect earliest IAVL version: %w", err)
-		}
-		if earliest <= 0 {
-			cmd.Println("no IAVL versions found to prune")
-			return nil
-		}
-		startHeight = earliest
-		cmd.Printf("auto-detected earliest IAVL height: %d\n", startHeight)
-	}
-
-	prunedBatches, compactedAtEnd, err := pruneRootMultiStoreBatched(
-		cmd,
-		db,
-		rootMultiStore,
-		startHeight,
-		pruneEnd,
-		batchSize,
-		compactEvery,
-		skipCompact,
-		appDBPath,
-	)
+	prunedBatches, err := executeAppPruning(cmd, db, rootMultiStore, pruneEnd, cfg, appDBPath)
 	if err != nil {
 		return err
-	}
-
-	if err := cleanStalePruneHeights(db, pruneEnd); err != nil {
-		return fmt.Errorf("failed to clean stale s/pruneheights metadata: %w", err)
-	}
-
-	if !skipCompact && !compactedAtEnd {
-		cmd.Println("compacting application.db (this may take a while)...")
-		compactStart := time.Now()
-		if err := db.Compact(nil, nil); err != nil {
-			return fmt.Errorf("failed to compact application.db: %w", err)
-		}
-		cmd.Printf("compaction finished in %s\n", time.Since(compactStart).Round(time.Millisecond))
 	}
 
 	if err := closeDB(); err != nil {
@@ -408,11 +418,61 @@ func runPruneApplication(cmd *cobra.Command, args []string, appCreator servertyp
 
 	sizeAfter, _ := getDirSize(appDBPath)
 	cmd.Printf("done: batches=%d, application.db size %s -> %s\n",
-		prunedBatches,
-		humanize.Bytes(uint64(maxInt64(sizeBefore, 0))),
-		humanize.Bytes(uint64(maxInt64(sizeAfter, 0))),
-	)
+		prunedBatches, humanizeSize(sizeBefore), humanizeSize(sizeAfter))
 	return nil
+}
+
+func executeAppPruning(
+	cmd *cobra.Command,
+	db dbm.DB,
+	rootMultiStore *rootmulti.Store,
+	pruneEnd int64,
+	cfg appPruneConfig,
+	appDBPath string,
+) (int64, error) {
+	startHeight, err := resolvePruneStartHeight(cmd, db, rootMultiStore, cfg.fromHeight)
+	if err != nil {
+		return 0, err
+	}
+	if startHeight <= 0 {
+		cmd.Println("no IAVL versions found to prune")
+		return 0, nil
+	}
+
+	prunedBatches, compactedAtEnd, err := pruneRootMultiStoreBatched(
+		cmd, db, rootMultiStore, startHeight, pruneEnd, cfg.batchSize, cfg.compactEvery, cfg.skipCompact, appDBPath,
+	)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := cleanStalePruneHeights(db, pruneEnd); err != nil {
+		return 0, fmt.Errorf("failed to clean stale s/pruneheights metadata: %w", err)
+	}
+
+	if !cfg.skipCompact && !compactedAtEnd {
+		if err := compactDBWithLog(cmd, db, "application"); err != nil {
+			return 0, err
+		}
+	}
+
+	return prunedBatches, nil
+}
+
+func openManagedDB(name string, backend dbm.BackendType, dataDir string) (dbm.DB, func() error, error) {
+	db, err := dbm.NewDB(name, backend, dataDir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to open %s.db: %w", name, err)
+	}
+	closed := false
+	closeFn := func() error {
+		if closed {
+			return nil
+		}
+		closed = true
+		return db.Close()
+	}
+	return db, closeFn, nil
 }
 
 func pruneRootMultiStoreBatched(
@@ -467,7 +527,7 @@ func pruneRootMultiStoreBatched(
 			curSize, _ := getDirSize(appDBPath)
 			cmd.Printf("periodic compaction done in %s (application.db size=%s)\n",
 				time.Since(cStart).Round(time.Millisecond),
-				humanize.Bytes(uint64(maxInt64(curSize, 0))),
+				humanizeSize(curSize),
 			)
 			compactedOnLastBatch = true
 		}
@@ -488,44 +548,64 @@ func runPruneCometBFT(cmd *cobra.Command, defaultNodeHome string) error {
 	dataDir := filepath.Join(home, "data")
 	bsPath := filepath.Join(dataDir, "blockstore.db")
 	stPath := filepath.Join(dataDir, "state.db")
-	if _, err := os.Stat(bsPath); err != nil {
-		return fmt.Errorf("blockstore.db not found at %s: %w", bsPath, err)
-	}
-	if _, err := os.Stat(stPath); err != nil {
-		return fmt.Errorf("state.db not found at %s: %w", stPath, err)
+	if err := requirePathsExist(bsPath, stPath); err != nil {
+		return err
 	}
 
 	bsSizeBefore, _ := getDirSize(bsPath)
 	stSizeBefore, _ := getDirSize(stPath)
 
-	bsDB, err := dbm.NewDB("blockstore", cometBackend, dataDir)
+	bsDB, closeBS, err := openManagedDB("blockstore", cometBackend, dataDir)
 	if err != nil {
-		return fmt.Errorf("failed to open blockstore.db: %w", err)
-	}
-	bsClosed := false
-	closeBS := func() error {
-		if bsClosed {
-			return nil
-		}
-		bsClosed = true
-		return bsDB.Close()
+		return err
 	}
 	defer func() { _ = closeBS() }()
 
-	stDB, err := dbm.NewDB("state", cometBackend, dataDir)
+	stDB, closeST, err := openManagedDB("state", cometBackend, dataDir)
 	if err != nil {
-		return fmt.Errorf("failed to open state.db: %w", err)
-	}
-	stClosed := false
-	closeST := func() error {
-		if stClosed {
-			return nil
-		}
-		stClosed = true
-		return stDB.Close()
+		return err
 	}
 	defer func() { _ = closeST() }()
 
+	if err := pruneCometBFTData(cmd, bsDB, stDB, keepBlocks); err != nil {
+		return err
+	}
+
+	if !skipCompact {
+		if err := compactDBWithLog(cmd, bsDB, "blockstore"); err != nil {
+			return err
+		}
+		if err := compactDBWithLog(cmd, stDB, "state"); err != nil {
+			return err
+		}
+	}
+
+	if err := closeBS(); err != nil {
+		return fmt.Errorf("failed to close blockstore.db: %w", err)
+	}
+	if err := closeST(); err != nil {
+		return fmt.Errorf("failed to close state.db: %w", err)
+	}
+
+	bsSizeAfter, _ := getDirSize(bsPath)
+	stSizeAfter, _ := getDirSize(stPath)
+	cmd.Printf("done: blockstore.db %s -> %s, state.db %s -> %s\n",
+		humanizeSize(bsSizeBefore), humanizeSize(bsSizeAfter),
+		humanizeSize(stSizeBefore), humanizeSize(stSizeAfter),
+	)
+	return nil
+}
+
+func requirePathsExist(paths ...string) error {
+	for _, p := range paths {
+		if _, err := os.Stat(p); err != nil {
+			return fmt.Errorf("%s not found at %s: %w", filepath.Base(p), p, err)
+		}
+	}
+	return nil
+}
+
+func pruneCometBFTData(cmd *cobra.Command, bsDB, stDB dbm.DB, keepBlocks int64) error {
 	blockStore := cmtstore.NewBlockStore(bsDB)
 	stateStore := cmtstate.NewStore(stDB, cmtstate.StoreOptions{})
 
@@ -546,54 +626,23 @@ func runPruneCometBFT(cmd *cobra.Command, defaultNodeHome string) error {
 
 	if base <= 0 || retainHeight <= base {
 		cmd.Println("no CometBFT blocks/states to prune")
-	} else {
-		pStart := time.Now()
-		pruned, err := blockStore.PruneBlocks(retainHeight)
-		if err != nil {
-			return fmt.Errorf("failed to prune blockstore.db: %w", err)
-		}
-		cmd.Printf("pruned %d blocks from blockstore.db (new base=%d) in %s\n",
-			pruned, blockStore.Base(), time.Since(pStart).Round(time.Millisecond))
-
-		sStart := time.Now()
-		if err := stateStore.PruneStates(base, retainHeight); err != nil {
-			return fmt.Errorf("failed to prune state.db: %w", err)
-		}
-		cmd.Printf("pruned states [%d, %d) from state.db in %s\n",
-			base, retainHeight, time.Since(sStart).Round(time.Millisecond))
+		return nil
 	}
 
-	if !skipCompact {
-		cmd.Println("compacting blockstore.db...")
-		cStart := time.Now()
-		if err := bsDB.Compact(nil, nil); err != nil {
-			return fmt.Errorf("failed to compact blockstore.db: %w", err)
-		}
-		cmd.Printf("blockstore.db compacted in %s\n", time.Since(cStart).Round(time.Millisecond))
-
-		cmd.Println("compacting state.db...")
-		cStart = time.Now()
-		if err := stDB.Compact(nil, nil); err != nil {
-			return fmt.Errorf("failed to compact state.db: %w", err)
-		}
-		cmd.Printf("state.db compacted in %s\n", time.Since(cStart).Round(time.Millisecond))
+	pStart := time.Now()
+	pruned, err := blockStore.PruneBlocks(retainHeight)
+	if err != nil {
+		return fmt.Errorf("failed to prune blockstore.db: %w", err)
 	}
+	cmd.Printf("pruned %d blocks from blockstore.db (new base=%d) in %s\n",
+		pruned, blockStore.Base(), time.Since(pStart).Round(time.Millisecond))
 
-	if err := closeBS(); err != nil {
-		return fmt.Errorf("failed to close blockstore.db: %w", err)
+	sStart := time.Now()
+	if err := stateStore.PruneStates(base, retainHeight); err != nil {
+		return fmt.Errorf("failed to prune state.db: %w", err)
 	}
-	if err := closeST(); err != nil {
-		return fmt.Errorf("failed to close state.db: %w", err)
-	}
-
-	bsSizeAfter, _ := getDirSize(bsPath)
-	stSizeAfter, _ := getDirSize(stPath)
-	cmd.Printf("done: blockstore.db %s -> %s, state.db %s -> %s\n",
-		humanize.Bytes(uint64(maxInt64(bsSizeBefore, 0))),
-		humanize.Bytes(uint64(maxInt64(bsSizeAfter, 0))),
-		humanize.Bytes(uint64(maxInt64(stSizeBefore, 0))),
-		humanize.Bytes(uint64(maxInt64(stSizeAfter, 0))),
-	)
+	cmd.Printf("pruned states [%d, %d) from state.db in %s\n",
+		base, retainHeight, time.Since(sStart).Round(time.Millisecond))
 	return nil
 }
 
@@ -638,7 +687,7 @@ func compactDatabases(cmd *cobra.Command, home, target string, appBackend, comet
 
 		sizeBefore, _ := getDirSize(dbPath)
 		cmd.Printf("compacting %s.db (backend=%s, size=%s)...\n",
-			spec.name, spec.backend, humanize.Bytes(uint64(maxInt64(sizeBefore, 0))))
+			spec.name, spec.backend, humanizeSize(sizeBefore))
 
 		start := time.Now()
 		db, err := dbm.NewDB(spec.name, spec.backend, dataDir)
@@ -658,8 +707,8 @@ func compactDatabases(cmd *cobra.Command, home, target string, appBackend, comet
 		cmd.Printf("compacted %s.db in %s: %s -> %s\n",
 			spec.name,
 			time.Since(start).Round(time.Millisecond),
-			humanize.Bytes(uint64(maxInt64(sizeBefore, 0))),
-			humanize.Bytes(uint64(maxInt64(sizeAfter, 0))),
+			humanizeSize(sizeBefore),
+			humanizeSize(sizeAfter),
 		)
 		compacted++
 	}
@@ -674,117 +723,138 @@ func runPruneStatus(cmd *cobra.Command, defaultNodeHome string, detail bool) err
 	home, appBackend, cometBackend := resolvePruneEnv(cmd, defaultNodeHome)
 	dataDir := filepath.Join(home, "data")
 
+	cmd.Printf("Home: %s (app-db-backend=%s, db-backend=%s)\n\n", home, appBackend, cometBackend)
+	if err := printDataDirUsage(cmd, dataDir); err != nil {
+		return err
+	}
+	if err := printApplicationStatus(cmd, dataDir, appBackend, detail); err != nil {
+		return err
+	}
+	return printCometBFTStatus(cmd, dataDir, cometBackend)
+}
+
+func printDataDirUsage(cmd *cobra.Command, dataDir string) error {
 	entries, err := os.ReadDir(dataDir)
 	if err != nil {
 		return fmt.Errorf("failed to read data directory %s: %w", dataDir, err)
 	}
 
-	cmd.Printf("Home: %s (app-db-backend=%s, db-backend=%s)\n\n", home, appBackend, cometBackend)
 	cmd.Println("Disk usage:")
 	var totalBytes int64
 	for _, entry := range entries {
-		fullPath := filepath.Join(dataDir, entry.Name())
-		var sz int64
-		if entry.IsDir() {
-			sz, err = getDirSize(fullPath)
-		} else if info, statErr := entry.Info(); statErr == nil {
-			sz = info.Size()
-		}
-		if err != nil {
-			cmd.Printf("  %-22s error: %v\n", entry.Name(), err)
+		sz, sizeErr := dirEntrySize(filepath.Join(dataDir, entry.Name()), entry)
+		if sizeErr != nil {
+			cmd.Printf("  %-22s error: %v\n", entry.Name(), sizeErr)
 			continue
 		}
 		totalBytes += sz
-		cmd.Printf("  %-22s %s\n", entry.Name(), humanize.Bytes(uint64(maxInt64(sz, 0))))
+		cmd.Printf("  %-22s %s\n", entry.Name(), humanizeSize(sz))
 	}
-	cmd.Printf("  %-22s %s\n", "TOTAL", humanize.Bytes(uint64(maxInt64(totalBytes, 0))))
+	cmd.Printf("  %-22s %s\n", "TOTAL", humanizeSize(totalBytes))
+	return nil
+}
 
-	// Application DB IAVL version range
-	appDBPath := filepath.Join(dataDir, "application.db")
-	if _, err := os.Stat(appDBPath); err == nil {
-		cmd.Println("\nApplication DB (application.db):")
-		db, err := dbm.NewDB("application", appBackend, dataDir)
+func dirEntrySize(fullPath string, entry os.DirEntry) (int64, error) {
+	if entry.IsDir() {
+		return getDirSize(fullPath)
+	}
+	info, err := entry.Info()
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
+}
+
+func printApplicationStatus(cmd *cobra.Command, dataDir string, appBackend dbm.BackendType, detail bool) error {
+	if _, err := os.Stat(filepath.Join(dataDir, "application.db")); err != nil {
+		return nil
+	}
+
+	cmd.Println("\nApplication DB (application.db):")
+	db, err := dbm.NewDB("application", appBackend, dataDir)
+	if err != nil {
+		return fmt.Errorf("failed to open application.db: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	latest := rootmulti.GetLatestVersion(db)
+	cmd.Printf("  latest_height:   %d\n", latest)
+
+	storeNames := make([]string, 0, len(keepers.KVStoreKeys))
+	for name := range keepers.KVStoreKeys {
+		storeNames = append(storeNames, name)
+	}
+	sort.Strings(storeNames)
+
+	type storeRange struct {
+		name     string
+		earliest int64
+	}
+	var minEarliest int64
+	ranges := make([]storeRange, 0, len(storeNames))
+	for _, name := range storeNames {
+		v, err := earliestIAVLVersion(db, name)
 		if err != nil {
-			return fmt.Errorf("failed to open application.db: %w", err)
+			return fmt.Errorf("failed to inspect store %s: %w", name, err)
 		}
-		defer db.Close()
-
-		latest := rootmulti.GetLatestVersion(db)
-		cmd.Printf("  latest_height:   %d\n", latest)
-
-		storeNames := make([]string, 0, len(keepers.KVStoreKeys))
-		for name := range keepers.KVStoreKeys {
-			storeNames = append(storeNames, name)
+		if v <= 0 {
+			continue
 		}
-		sort.Strings(storeNames)
-
-		var minEarliest int64
-		type storeRange struct {
-			name     string
-			earliest int64
+		if minEarliest == 0 || v < minEarliest {
+			minEarliest = v
 		}
-		var ranges []storeRange
-		for _, name := range storeNames {
-			v, err := earliestIAVLVersion(db, name)
-			if err != nil {
-				return fmt.Errorf("failed to inspect store %s: %w", name, err)
-			}
-			if v > 0 {
-				if minEarliest == 0 || v < minEarliest {
-					minEarliest = v
-				}
-				ranges = append(ranges, storeRange{name: name, earliest: v})
-			}
-		}
-
-		cmd.Printf("  earliest_height: %d\n", minEarliest)
-		if latest > 0 && minEarliest > 0 && latest >= minEarliest {
-			cmd.Printf("  retained_span:   %d heights\n", latest-minEarliest+1)
-		}
-		if detail {
-			cmd.Println("  stores:")
-			for _, sr := range ranges {
-				cmd.Printf("    %-24s earliest=%d\n", sr.name, sr.earliest)
-			}
-		}
+		ranges = append(ranges, storeRange{name: name, earliest: v})
 	}
 
-	// CometBFT DBs
-	bsPath := filepath.Join(dataDir, "blockstore.db")
-	if _, err := os.Stat(bsPath); err == nil {
-		cmd.Println("\nCometBFT DBs:")
-		bsDB, err := dbm.NewDB("blockstore", cometBackend, dataDir)
-		if err != nil {
-			return fmt.Errorf("failed to open blockstore.db: %w", err)
-		}
-		bs := cmtstore.NewBlockStore(bsDB)
-		base, height := bs.Base(), bs.Height()
-		_ = bs.Close()
-
-		cmd.Printf("  blockstore.db:   base=%d, latest=%d", base, height)
-		if base > 0 && height >= base {
-			cmd.Printf(" (%d blocks)\n", height-base+1)
-		} else {
-			cmd.Println()
-		}
-
-		stPath := filepath.Join(dataDir, "state.db")
-		if _, err := os.Stat(stPath); err == nil {
-			stDB, err := dbm.NewDB("state", cometBackend, dataDir)
-			if err != nil {
-				return fmt.Errorf("failed to open state.db: %w", err)
-			}
-			stStore := cmtstate.NewStore(stDB, cmtstate.StoreOptions{})
-			st, stErr := stStore.Load()
-			_ = stStore.Close()
-			if stErr != nil {
-				cmd.Printf("  state.db:        error=%v\n", stErr)
-			} else {
-				cmd.Printf("  state.db:        last_block_height=%d\n", st.LastBlockHeight)
-			}
+	cmd.Printf("  earliest_height: %d\n", minEarliest)
+	if latest > 0 && minEarliest > 0 && latest >= minEarliest {
+		cmd.Printf("  retained_span:   %d heights\n", latest-minEarliest+1)
+	}
+	if detail {
+		cmd.Println("  stores:")
+		for _, sr := range ranges {
+			cmd.Printf("    %-24s earliest=%d\n", sr.name, sr.earliest)
 		}
 	}
+	return nil
+}
 
+func printCometBFTStatus(cmd *cobra.Command, dataDir string, cometBackend dbm.BackendType) error {
+	if _, err := os.Stat(filepath.Join(dataDir, "blockstore.db")); err != nil {
+		return nil
+	}
+
+	cmd.Println("\nCometBFT DBs:")
+	bsDB, err := dbm.NewDB("blockstore", cometBackend, dataDir)
+	if err != nil {
+		return fmt.Errorf("failed to open blockstore.db: %w", err)
+	}
+	bs := cmtstore.NewBlockStore(bsDB)
+	base, height := bs.Base(), bs.Height()
+	_ = bs.Close()
+
+	cmd.Printf("  blockstore.db:   base=%d, latest=%d", base, height)
+	if base > 0 && height >= base {
+		cmd.Printf(" (%d blocks)\n", height-base+1)
+	} else {
+		cmd.Println()
+	}
+
+	if _, err := os.Stat(filepath.Join(dataDir, "state.db")); err != nil {
+		return nil
+	}
+	stDB, err := dbm.NewDB("state", cometBackend, dataDir)
+	if err != nil {
+		return fmt.Errorf("failed to open state.db: %w", err)
+	}
+	stStore := cmtstate.NewStore(stDB, cmtstate.StoreOptions{})
+	st, stErr := stStore.Load()
+	_ = stStore.Close()
+	if stErr != nil {
+		cmd.Printf("  state.db:        error=%v\n", stErr)
+	} else {
+		cmd.Printf("  state.db:        last_block_height=%d\n", st.LastBlockHeight)
+	}
 	return nil
 }
 
@@ -867,9 +937,9 @@ func minInt64(a, b int64) int64 {
 	return b
 }
 
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
+func humanizeSize(size int64) string {
+	if size < 0 {
+		size = 0
 	}
-	return b
+	return humanize.Bytes(uint64(size))
 }

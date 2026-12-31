@@ -36,7 +36,7 @@ func (a stubPruneApp) CommitMultiStore() storetypes.CommitMultiStore {
 	return a.cms
 }
 
-func setupTestAppDB(t *testing.T, home string, totalVersions int) (*storetypes.KVStoreKey, *storetypes.KVStoreKey) {
+func setupTestAppDB(t *testing.T, home string, totalVersions int) (bankKey, stakingKey *storetypes.KVStoreKey) {
 	t.Helper()
 
 	dataDir := filepath.Join(home, "data")
@@ -46,8 +46,8 @@ func setupTestAppDB(t *testing.T, home string, totalVersions int) (*storetypes.K
 	require.NoError(t, err)
 	defer func() { require.NoError(t, db.Close()) }()
 
-	bankKey := sdk.NewKVStoreKey(banktypes.StoreKey)
-	stakingKey := sdk.NewKVStoreKey(stakingtypes.StoreKey)
+	bankKey = sdk.NewKVStoreKey(banktypes.StoreKey)
+	stakingKey = sdk.NewKVStoreKey(stakingtypes.StoreKey)
 
 	rs := rootmulti.NewStore(db, log.NewNopLogger())
 	rs.MountStoreWithDB(bankKey, storetypes.StoreTypeIAVL, nil)
@@ -110,14 +110,14 @@ func setupTestCometBFTDBs(t *testing.T, home string, totalBlocks int64) {
 	params := cmttypes.DefaultConsensusParams()
 
 	state := cmtstate.State{
-		Version: cmtstate.InitStateVersion,
-		ChainID: "mechain_2404-1",
-		InitialHeight: 1,
-		Validators:                  valSet,
-		NextValidators:              valSet,
-		LastValidators:              valSet,
-		LastHeightValidatorsChanged: 1,
-		ConsensusParams:             *params,
+		Version:                          cmtstate.InitStateVersion,
+		ChainID:                          "mechain_2404-1",
+		InitialHeight:                    1,
+		Validators:                       valSet,
+		NextValidators:                   valSet,
+		LastValidators:                   valSet,
+		LastHeightValidatorsChanged:      1,
+		ConsensusParams:                  *params,
 		LastHeightConsensusParamsChanged: 1,
 	}
 	require.NoError(t, stStore.Bootstrap(state))
